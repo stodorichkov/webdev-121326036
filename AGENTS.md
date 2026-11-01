@@ -3,22 +3,28 @@
 Read this file at the start of every session. Keep it short and correct; update it when the project changes.
 
 ## Project
-<!-- One or two sentences: what the app does and for whom. Link SPEC.md. -->
-See `SPEC.md` for goals, non-goals and acceptance criteria.
+ClubSeats: a student club publishes events with a limited number of places; members browse upcoming
+events and sign up, organizers create and edit them. See `SPEC.md` for goals, non-goals and acceptance criteria.
 
 ## Commands
-<!-- How to install, run, test. Keep these exact and working. -->
-- Install: 
-- Run: 
-- Test: 
-- Coverage: 
-- MCP server: 
+- Install: `npm install` (the server has no npm dependencies; Node 22.9+ is required for `node:sqlite` and the coverage flags)
+- Run: `npm start` (listens on `PORT`, default 3000; SQLite file at `DATABASE_PATH`, default `clubseats.db`, seeded with demo users `alice@example.com` (organizer) and `bob@example.com` (member), password `password123`)
+- Dev with reload: `npm run dev`
+- Test: `npm test`
+- Coverage: `npm run coverage` (100% of `src/services/**`, 80% of `src/**`)
+- MCP server: `npm run mcp` (`mcp-server/server.js`, still to be written by hand from Exercise 1)
+- Spec check: `node checks/ex2.mjs`
 
 ## Conventions
-<!-- Folder layout, naming, where business rules live, how errors are returned to the client. -->
+- `src/data/` opens the database and holds every SQL statement (`db.js` schema, `users.js`, `events.js`, `seed.js`).
+- `src/services/` holds every rule. A service takes plain objects and a `user`, and throws `ServiceError(kind, message)`; it never imports anything from `src/http/`.
+- `src/http/app.js` is the route table: it reads the request, calls a service, and maps `ServiceError.kind` to a status (`invalid` 400, `unauthenticated` 401, `forbidden` 403, `not_found` 404, `conflict` 409). Errors reach the client as `{ "error": "<sentence a person can read>" }`; unexpected errors are logged and returned as a generic 500.
+- `public/` is the UI: plain HTML, CSS and ES modules, no build step.
+- `test/*.test.js` use `node:test`; services are tested with an in-memory database and a fixed clock, HTTP with a real server on a random port.
+- ES modules everywhere (`"type": "module"`). No new npm dependency without asking.
 
 ## Layers
-<!-- Fill in the file or folder for each layer. -->
+- Route handler: `src/http/app.js` · Service: `src/services/` · Data access: `src/data/` · Database: SQLite (`node:sqlite`), PostgreSQL from Exercise 4
 Requests arrive two ways and both end in the same place:
 
 - HTTP route handler → service → data access → database
@@ -29,7 +35,7 @@ rules and knows nothing about HTTP or about MCP. Only the data layer writes SQL.
 that talks to the database directly is a second, unguarded way into your data: never add one.
 
 ## The model feature
-<!-- Provider, env var, and the call site. -->
+Not built yet (planned in `SPEC.md`: Gemini via `GEMINI_API_KEY`, 8 s timeout, template fallback).
 - The provider is named in exactly one file: 
 - The key comes from an environment variable and is never committed or logged.
 - Every call has a timeout and a deterministic fallback, so the app still works when the provider is down or rate-limited.
@@ -37,7 +43,7 @@ that talks to the database directly is a second, unguarded way into your data: n
 - Tests never call the provider: they pass in a fake client.
 
 ## The MCP server
-<!-- Where it lives and how it authenticates. -->
+Authenticates with `MCP_TOKEN`, a session token of one user.
 - Lives in `mcp-server/`, grew out of Exercise 1.
 - Every tool calls a service function; none touches the data layer or the database directly.
 - It carries a user, and enforces exactly the same authorization rules as the HTTP API.

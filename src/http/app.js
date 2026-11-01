@@ -1,0 +1,105 @@
+// HTTP layer: reads requests, calls services, turns results into status codes. No SQL, no rules.
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { ServiceError } from '../services/errors.js';
+
+const COOKIE = 'sid';
+const STATUS = { invalid: 400, unauthenticated: 401, forbidden: 403, not_found: 404, conflict: 409 };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+
+function parseCookies(header = '') {
+  const out = {};
+  for (const part of header.split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+function sessionCookie(token, expiresAt, secure) {
+  const attrs = [`${COOKIE}=${encodeURIComponent(token)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax'];
+  if (expiresAt) attrs.push(`Expires=${new Date(expiresAt).toUTCString()}`);
+  else attrs.push('Max-Age=0');
+  if (secure) attrs.push('Secure');
+  return attrs.join('; ');
+}
+
+function send(res, status, body, headers = {}) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
+  res.end(body === undefined ? '' : JSON.stringify(body));
+}
+
+async function readJson(req) {
+  let raw = '';
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > 100_000) throw new ServiceError('invalid', 'Request body is too large');
+  }
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new ServiceError('invalid', 'Request body is not valid JSON');
+  }
+}
+
+export function createApp({ auth, eventService, publicDir, secureCookies = false }) {
+  const routes = {
+    'GET /api/health': async () => [200, { ok: true }],
+
+    'POST /api/auth/signup': async (req) => {
+      const { user, session } = auth.signUp(await readJson(req));
+      return [201, { user }, { 'Set-Cookie': sessionCookie(session.token, session.expiresAt, secureCookies) }];
+    },
+
+    'POST /api/auth/signin': async (req) => {
+      const { user, session } = auth.signIn(await readJson(req));
+      return [200, { user }, { 'Set-Cookie': sessionCookie(session.token, session.expiresAt, secureCookies) }];
+    },
+
+    'POST /api/auth/signout': async (req, ctx) => {
+      auth.signOut(ctx.token);
+      return [204, undefined, { 'Set-Cookie': sessionCookie('', null, secureCookies) }];
+    },
+
+    'GET /api/me': async (req, ctx) => {
+      if (!ctx.user) throw new ServiceError('unauthenticated', 'Not signed in');
+      return [200, { user: ctx.user }];
+    },
+
+    'GET /api/events': async (req, ctx) => [200, { events: eventService.listUpcoming(ctx.user) }],
+  };
+
+  async function serveStatic(pathname, res) {
+    const file = pathname === '/' ? 'index.html' : pathname.slice(1);
+    const full = normalize(join(publicDir, file));
+    if (!full.startsWith(normalize(publicDir)) || !TYPES[extname(full)]) return false;
+    try {
+      const body = await readFile(full);
+      res.writeHead(200, { 'Content-Type': TYPES[extname(full)] });
+      res.end(body);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  return async function handler(req, res) {
+    const url = new URL(req.url, 'http://localhost');
+    const route = routes[`${req.method} ${url.pathname}`];
+    try {
+      if (!route) {
+        if (req.method === 'GET' && !url.pathname.startsWith('/api/') && (await serveStatic(url.pathname, res))) return;
+        return send(res, 404, { error: 'Not found' });
+      }
+      const token = parseCookies(req.headers.cookie)[COOKIE] || null;
+      const ctx = { token, user: auth.userForToken(token) };
+      const [status, body, headers] = await route(req, ctx);
+      send(res, status, body, headers);
+    } catch (err) {
+      if (err instanceof ServiceError) return send(res, STATUS[err.kind] ?? 400, { error: err.message });
+      console.error(err);
+      send(res, 500, { error: 'Something went wrong on our side. Try again.' });
+    }
+  };
+}

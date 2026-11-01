@@ -26,3 +26,11 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Checkpoints: Read the exercise page, `AGENTS.md`, `mcp-server/README.md` and `messages.jsonl`.
 - Went wrong: Asked the agent to do the whole exercise, which the rules do not allow.
 - Changed by hand: None yet.
+
+## 2026-11-01 · Exercise 2: spec and slice 1 (Claude Code)
+- Goal: Work through Exercise 2: spec, `AGENTS.md`, slice 1 (sign-in and the upcoming events list).
+- Delegated: Everything, at the student's explicit request after the agent pointed out that the exercise says the student writes the spec (steps 1–5) and the agent only critiques it. So the project choice (Club events), non-goals, goals, constraints and acceptance criteria in `SPEC.md` are an agent draft that the student must review and own. Also delegated: the stack choice (Node 22, no npm dependencies, `node:sqlite`), the code in `src/`, `public/`, `test/`, and the commands in `AGENTS.md`.
+- Checkpoints: No plan-approval checkpoint with the student (skipped at the student's request). Agent ran `npm test`, `npm run coverage`, and curl checks against `npm start` (401 without a session, wrong password, sign-out invalidates the cookie, password stored as a scrypt hash).
+- Went wrong: The first coverage run missed two branches in `auth.js` (nullish name/password); added tests for them. A `pkill -f` killed its own shell and an edit had to be re-run. The UI was not checked in a browser.
+- Changed by hand: None yet.
+

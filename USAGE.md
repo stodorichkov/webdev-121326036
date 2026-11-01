@@ -6,3 +6,4 @@ One row per agent session. In Gemini CLI, type `/stats` before you quit and copy
 |---|---|---|---|---|---|
 | 2026-10-14 | GitHub Copilot |  |  | Not available in this environment |  |
 | 2026-10-14 | Claude Code (Opus 5.5) |  |  | Not shown in this session |  |
+| 2026-11-01 | Claude Code (Opus 5.5) |  |  | Not shown in this session; fill in from `/cost` |  |

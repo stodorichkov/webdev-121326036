@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClubSeats</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <h1>ClubSeats</h1>
+    <div id="who" hidden>
+      <span id="who-name"></span>
+      <button id="signout" type="button" class="secondary">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <p id="booting" class="status" role="status">Loading…</p>
+
+    <section id="auth-view" hidden aria-labelledby="auth-title">
+      <h2 id="auth-title">Sign in</h2>
+      <form id="auth-form" novalidate>
+        <div class="field" id="name-field" hidden>
+          <label for="name">Name</label>
+          <input id="name" name="name" autocomplete="name">
+        </div>
+        <div class="field">
+          <label for="email">E-mail</label>
+          <input id="email" name="email" type="email" autocomplete="email" required>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8">
+        </div>
+        <p id="auth-error" class="error" role="alert" hidden></p>
+        <button id="auth-submit" type="submit">Sign in</button>
+      </form>
+      <p><button id="auth-toggle" type="button" class="link">No account yet? Sign up</button></p>
+    </section>
+
+    <section id="events-view" hidden aria-labelledby="events-title">
+      <h2 id="events-title">Upcoming events</h2>
+      <p id="events-status" class="status" role="status"></p>
+      <p id="events-error" class="error" role="alert" hidden></p>
+      <ul id="events" class="cards"></ul>
+    </section>
+  </main>
+</body>
+</html>

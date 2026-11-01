@@ -1,32 +1,47 @@
-# <Project name>
+# ClubSeats
 
 <!-- Exercise 2. Write the non-goals first. Every acceptance criterion must be checkable in under a minute.
      Keep these headings exactly as they are: the self-checks look for them by name.
      The full target is on the course site under Resources → The course project. -->
 
+ClubSeats lets a student club publish events with a limited number of places. Organizers create and
+edit events; members browse upcoming events, sign up and cancel; when an event is full nobody else
+can sign up.
+
 ## Project option
-<!-- One line: lab booking, study groups, club events, or the own project the lecturer approved. -->
+Club events
 
 ## Goals
+- A member can see every upcoming event of the clubs they belong to, with the number of free places, and sign up or cancel in one click.
+- An organizer can create and edit an event of their club and see who is registered for it.
+- The capacity of an event is never exceeded, even when two members sign up for the last place at the same time.
+- The same rules apply whether a request comes from the web UI, the REST API or the MCP server.
 
 ## Non-goals
+- No payments, tickets or QR-code check-in at the door.
+- No waiting list: when an event is full, sign-up is refused, nobody is queued.
+- No e-mail or push notifications and no reminders.
+- No recurring events: every event is created on its own.
+- No chat, comments or file uploads on events.
+- No native mobile app; the web UI is responsive instead.
 
 ## Constraints
+- Runs in a GitHub codespace on Node 22 with no npm dependencies for the server (built-in `node:http`, `node:sqlite`, `node:crypto`, `node:test`).
+- Relational database: SQLite in development behind a data layer, so Exercise 4 can move to PostgreSQL by changing only `src/data/`.
+- Passwords are never stored as readable text: they are hashed with scrypt and a per-user salt.
+- Secrets (session secret, Google client secret, model API key) come only from environment variables or Codespaces secrets, never from a file in git.
+- Every endpoint except sign-up, sign-in and the health check requires a signed-in user; authorization is checked in the service layer.
 
 ## The model feature
-<!-- Which model, which modality, and what it does for a user.
-     Name three things or the check fails: the input it receives, the output it produces,
-     and what happens when the model is slow, rate-limited or wrong. -->
-- Model:
-- Input:
-- Output:
-- When it fails:
+- Model: Google Gemini (`gemini-2.5-flash`, text in, text out), called from the server with `GEMINI_API_KEY`.
+- Input: the title, date, place and the organizer's short notes for an event the organizer is creating.
+- Output: a suggested event description of at most 600 characters, shown in the form as a labelled suggestion that the organizer can edit or discard; nothing is saved until the organizer presses Save.
+- When it fails: the call has an 8-second timeout. On timeout, a 429 rate limit, a network error or an empty/over-long answer, the server returns a deterministic fallback description built from the title, date and place, marked "fallback", and the form still works. The model's text is never trusted for facts: date, place and capacity are always taken from the form fields, not from the model.
 
 ## Auth
-<!-- Local sign-in plus at least one provider. Say how an account signing in both ways stays one account. -->
-- Local:
-- Provider:
-- Linking:
+- Local: e-mail and password; the password is hashed with scrypt and a per-user random salt; a session is a random token in an HttpOnly, SameSite=Lax cookie, stored server-side and expiring after 7 days.
+- Provider: Sign in with Google (OAuth 2.0 authorization-code flow, `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`).
+- Linking: if Google returns a verified e-mail that matches an existing local account, the Google identity is linked to that same account (one row in `users`, one row in `identities` per provider); an unverified Google e-mail is never linked and the user is told to sign in with the password first.
 
 ## MCP tools
 <!-- At least three tools your own MCP server exposes over this project's data.
@@ -34,10 +49,16 @@
      A description shorter than 20 characters is not a description. -->
 | Tool | What it does | Who may call it |
 | --- | --- | --- |
-|  |  |  |
+| list_upcoming_events | Lists upcoming events of the clubs the signed-in user belongs to, with date, place, capacity and free places | Any signed-in member |
+| register_for_event | Signs the signed-in user up for one event by id; refused with a clear message when the event is full, past, or already joined | Any member of the event's club |
+| cancel_registration | Cancels the signed-in user's own registration for one event by id, freeing the place | The member who registered |
+| list_event_registrations | Lists the members registered for one event, for the organizer to see who is coming | Organizers of the event's club only |
 
 ## UI
-<!-- Stack, and the three or more screens. The graded checklist lives in docs/UI.md. -->
+Plain HTML, CSS and JavaScript served by the Node server (no build step), calling the REST API with `fetch`.
+Screens: (1) sign in / sign up, (2) upcoming events list with free places and sign-up buttons,
+(3) event detail with registrations (organizer view), (4) create/edit event form with the model suggestion.
+Every screen handles loading, empty, error and success; the checklist is in `docs/UI.md`.
 
 ## Architecture
 <!-- Exercise 3. One request traced through every layer, naming the file for each one,
@@ -47,9 +68,25 @@
 <!-- Every criterion carries an id. A test proves it by naming that id in its title, for example
      test('AC-3 a booking that overlaps another is refused with 409', ...).
      Say who acts, what they see, and what must be true in the database. -->
-- [AC-1] <example> A member who signs up for an event with no free places sees "This event is full", and no new row appears in `registrations`.
+- [AC-1] A visitor who signs up with a new e-mail and a password of at least 8 characters is signed in and sees the events list; the `users` row stores a scrypt hash, never the password.
+- [AC-2] A visitor who signs in with a wrong password sees "Wrong e-mail or password" and no session cookie is set.
+- [AC-3] A request to `GET /api/events` without a valid session cookie gets 401 and no event data.
+- [AC-4] A signed-in member sees only upcoming events (start time in the future) of clubs they belong to, sorted by start time, each with its free places.
+- [AC-5] A member who signs up for an event with free places sees "You are registered", and exactly one new row appears in `registrations`.
+- [AC-6] A member who signs up for an event with no free places sees "This event is full", and no new row appears in `registrations`.
+- [AC-7] A member who cancels their own registration sees the free places grow by one, and their row is gone from `registrations`.
+- [AC-8] A member who is not an organizer gets 403 when they try to create or edit an event, and no row in `events` changes.
+- [AC-9] An organizer who creates an event with a title, start time, place and capacity of at least 1 sees it in the list of their club's members.
+- [AC-10] An organizer who asks for a description suggestion while the model is down gets a fallback description marked "fallback" within 9 seconds, and the form still saves.
+- [AC-11] A user who signs in with Google using a verified e-mail that already has a local account ends up in that same account, and `users` still holds one row for that e-mail.
+- [AC-12] The MCP tool `register_for_event` refuses a full event with the same message as the HTTP API, and no row appears in `registrations`.
 
-### Slice 1: sign-in and <list screen>
+### Slice 1: sign-in and the upcoming events list
+- [AC-1], [AC-2], [AC-3], [AC-4] above.
+- [AC-13] A signed-in member who presses "Sign out" is returned to the sign-in screen, and a later `GET /api/events` with the old cookie gets 401.
+
+### Added after slice 1
+- [AC-14] A signed-in user sees the list of clubs and can join one as a member; the club's upcoming events then appear in their events list, and one row appears in `memberships` with role `member`.
 
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
@@ -59,3 +96,15 @@
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
+Slice 1 built by Claude Code on 2026-11-01. Checked with `npm test` (19 tests) and by hand with curl against `npm start`.
+**The student still has to repeat these checks in the browser through the Codespaces port and confirm or correct this note.**
+
+- AC-1 passed: sign-up returns 201 with an HttpOnly cookie; `users.password_hash` is `scrypt$<salt>$<hash>` (checked with `sqlite3`).
+- AC-2 passed: wrong password gives 401 "Wrong e-mail or password" and no `Set-Cookie`.
+- AC-3 passed: `GET /api/events` with no cookie, a forged cookie, or a signed-out cookie gives 401.
+- AC-4 passed: Bob sees only the two upcoming Chess Club events, sorted, with free places 15 and 0; the past event and the Hiking Club event are hidden.
+- AC-13 passed: sign-out returns 204, clears the cookie and deletes the session row.
+- Reinterpreted: AC-1 says the new user "sees the events list". They do, but it is always empty, because nothing in the spec let a user join a club. **Spec change:** added AC-14 (join a club).
+- Missed: no browser check of the four UI states was done by the agent; `docs/UI.md` is still unticked.
+- Layering slip, to fix in Exercise 3: `src/data/seed.js` imports `hashPassword` from the service layer.
+- Constraint changed in practice: development uses SQLite through `DATABASE_PATH`, not the `DATABASE_URL` that `.env.example` shipped with; both are now listed.

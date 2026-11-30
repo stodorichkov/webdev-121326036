@@ -121,3 +121,11 @@ test('AC-19 an organizer sees who is registered; a plain member is forbidden; an
   rejects(() => registrationService.listRegistrations(alice, 9999), 'not_found');
   assert.deepEqual(registrationService.listRegistrations(alice, id('Last month opening lecture')), []);
 });
+
+test('AC-6 the service refuses a full event itself, before it asks the database to insert', () => {
+  const event = { id: 1, clubName: 'X', startsAt: '2999-01-01T00:00:00Z', capacity: 2, taken: 2, registered: false, role: 'member' };
+  let inserted = false;
+  const service = createRegistrationService({ registrations: { findEventFor: () => event, insert: () => { inserted = true; return 'ok'; } } });
+  rejects(() => service.register({ id: 9 }, 1), 'conflict', 'This event is full');
+  assert.equal(inserted, false);
+});

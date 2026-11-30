@@ -1,4 +1,4 @@
-import { after } from 'node:test';
+import { after, afterEach, beforeEach } from 'node:test';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
@@ -58,6 +58,17 @@ export async function testDb() {
   opened.push(pg);
   return fromPglite(pg);
 }
+
+// Each PGlite holds its own WASM memory, and a dozen open ones can exhaust the process, so the
+// databases a test opens are closed when it ends; those opened in a before() hook live until after().
+let mark = null;
+beforeEach(() => {
+  mark = opened.length;
+});
+afterEach(async () => {
+  for (const pg of opened.splice(mark)) await pg.close();
+  mark = null;
+});
 
 after(async () => {
   for (const pg of opened) await pg.close();

@@ -154,7 +154,9 @@ export function createApp({ auth, eventService, registrationService, clubService
       }
       const cookies = parseCookies(req.headers.cookie);
       const token = cookies[COOKIE] || null;
-      const ctx = { token, user: await auth.userForToken(token), params: found.params, url, cookies };
+      // /health must not depend on the database to look up who is asking
+      const user = url.pathname === '/health' ? null : await auth.userForToken(token);
+      const ctx = { token, user, params: found.params, url, cookies };
       const [status, body, headers] = await found.route(req, ctx);
       send(res, status, body, headers);
     } catch (err) {

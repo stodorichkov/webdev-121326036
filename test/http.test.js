@@ -73,9 +73,12 @@ test('GET /health is 503 {"status":"error","db":"down"} when the database does n
   console.error = () => {};
   try {
     down.health.check = async () => ({ status: 'error', db: 'down' });
+    down.auth.userForToken = async () => { throw new Error('the database is down'); };
     const res = await down.client()('GET', '/health');
     assert.equal(res.status, 503);
     assert.deepEqual(res.body, { status: 'error', db: 'down' });
+    const withCookie = await down.client()('GET', '/health', undefined, { cookie: 'sid=some-session' });
+    assert.equal(withCookie.status, 503, 'a session cookie does not turn it into a 500');
   } finally {
     console.error = original;
     await down.close();

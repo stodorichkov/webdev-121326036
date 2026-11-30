@@ -21,7 +21,7 @@ export function verifyPassword(password, stored) {
 
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 
-export function createAuthService({ users, now = () => new Date() }) {
+export function createAuthService({ users, now = () => new Date(), google = null }) {
   function startSession(userId) {
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(now().getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
@@ -61,6 +61,42 @@ export function createAuthService({ users, now = () => new Date() }) {
         return null;
       }
       return users.findById(session.userId);
+    },
+
+    /** where to send the browser to sign in with Google */
+    googleSignInUrl(state) {
+      if (!google) throw new ServiceError('not_found', 'Sign in with Google is not set up on this server');
+      return google.authUrl(state);
+    },
+
+    /**
+     * AC-11: a Google identity signs in to the account it is linked to; a verified e-mail that matches a local
+     * account is linked to that same account; an unverified e-mail is never linked.
+     */
+    async signInWithGoogle(code) {
+      if (!google) throw new ServiceError('not_found', 'Sign in with Google is not set up on this server');
+      if (!code) throw new ServiceError('invalid', 'Google did not send a sign-in code. Try again.');
+      let profile;
+      try {
+        profile = await google.profile(String(code));
+      } catch {
+        throw new ServiceError('unauthenticated', 'Google sign-in failed. Try again.');
+      }
+      const subject = String(profile?.subject ?? '');
+      const email = String(profile?.email ?? '').trim().toLowerCase();
+      if (!subject || !EMAIL.test(email)) throw new ServiceError('unauthenticated', 'Google sign-in failed. Try again.');
+
+      const linked = users.findIdentity('google', subject);
+      let userId = linked?.userId;
+      if (!userId) {
+        if (!profile.emailVerified) {
+          throw new ServiceError('forbidden', 'Google has not verified this e-mail address. Sign in with your password first.');
+        }
+        const existing = users.findByEmail(email);
+        userId = existing ? existing.id : users.insert({ email, name: String(profile.name ?? '').trim() || email, passwordHash: null });
+        users.insertIdentity({ userId, provider: 'google', subject });
+      }
+      return { user: users.findById(userId), session: startSession(userId) };
     },
 
     signOut(token) {

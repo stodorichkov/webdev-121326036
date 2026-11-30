@@ -1,9 +1,11 @@
 // HTTP layer: reads requests, calls services, turns results into status codes. No SQL, no rules.
+import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { ServiceError } from '../services/errors.js';
 
 const COOKIE = 'sid';
+const STATE_COOKIE = 'oauth_state';
 const STATUS = { invalid: 400, unauthenticated: 401, forbidden: 403, not_found: 404, conflict: 409 };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
@@ -16,8 +18,8 @@ function parseCookies(header = '') {
   return out;
 }
 
-function sessionCookie(token, expiresAt, secure) {
-  const attrs = [`${COOKIE}=${encodeURIComponent(token)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax'];
+function sessionCookie(token, expiresAt, secure, name = COOKIE) {
+  const attrs = [`${name}=${encodeURIComponent(token)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax'];
   if (expiresAt) attrs.push(`Expires=${new Date(expiresAt).toUTCString()}`);
   else attrs.push('Max-Age=0');
   if (secure) attrs.push('Secure');
@@ -75,6 +77,28 @@ export function createApp({ auth, eventService, registrationService, clubService
       return [204, undefined, { 'Set-Cookie': sessionCookie('', null, secureCookies) }];
     },
 
+    // the state cookie ties the callback to the browser that started the sign-in (CSRF)
+    'GET /api/auth/google': async () => {
+      const state = randomBytes(16).toString('base64url');
+      const location = auth.googleSignInUrl(state);
+      const expires = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+      return [302, undefined, { Location: location, 'Set-Cookie': sessionCookie(state, expires, secureCookies, STATE_COOKIE) }];
+    },
+
+    'GET /api/auth/google/callback': async (req, ctx) => {
+      const clearState = sessionCookie('', null, secureCookies, STATE_COOKIE);
+      const back = (message) => [302, undefined, { Location: `/?auth_error=${encodeURIComponent(message)}`, 'Set-Cookie': clearState }];
+      const state = ctx.url.searchParams.get('state');
+      if (!state || state !== ctx.cookies[STATE_COOKIE]) return back('The Google sign-in expired. Try again.');
+      try {
+        const { session } = await auth.signInWithGoogle(ctx.url.searchParams.get('code'));
+        return [302, undefined, { Location: '/', 'Set-Cookie': [sessionCookie(session.token, session.expiresAt, secureCookies), clearState] }];
+      } catch (err) {
+        if (err instanceof ServiceError) return back(err.message);
+        throw err;
+      }
+    },
+
     'GET /api/me': async (req, ctx) => {
       if (!ctx.user) throw new ServiceError('unauthenticated', 'Not signed in');
       return [200, { user: ctx.user }];
@@ -124,8 +148,9 @@ export function createApp({ auth, eventService, registrationService, clubService
         if (req.method === 'GET' && !url.pathname.startsWith('/api/') && (await serveStatic(url.pathname, res))) return;
         return send(res, 404, { error: 'Not found' });
       }
-      const token = parseCookies(req.headers.cookie)[COOKIE] || null;
-      const ctx = { token, user: auth.userForToken(token), params: found.params };
+      const cookies = parseCookies(req.headers.cookie);
+      const token = cookies[COOKIE] || null;
+      const ctx = { token, user: auth.userForToken(token), params: found.params, url, cookies };
       const [status, body, headers] = await found.route(req, ctx);
       send(res, status, body, headers);
     } catch (err) {

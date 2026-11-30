@@ -31,6 +31,7 @@ export async function startApp(options = {}) {
     return async (method, path, body, extraHeaders = {}) => {
       const res = await fetch(base + path, {
         method,
+        redirect: 'manual',
         headers: { 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}), ...extraHeaders },
         body: typeof body === 'string' ? body : body === undefined ? undefined : JSON.stringify(body),
       });

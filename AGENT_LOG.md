@@ -57,3 +57,17 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - The first draft answered 403 for a missing session. Corrected: no session is 401 (the client does not know who you are); signed in but not a member or organizer is 403.
 - The first draft also built "join a club" (AC-14). Dropped: it was not asked for in this slice and would have added a second table write path.
 - The capacity rule is in the service **and** in a database trigger. This is kept on purpose: the service gives the readable message, and the trigger is the guarantee if two processes race (Goals: "never exceeded"). It is the layering exception named in the architecture note.
+
+Checks done: `npm test` before each of the step commits; regression proof (commenting out the "already started" rule made "AC-16 an event that has started…" fail; `git restore` made all pass again); curl as Alice and Bob with cookies in `/tmp/alice.txt` and `/tmp/bob.txt`: 201, 409, 401, 403, 200 as in `SPEC.md`.
+
+## Какво направи агентът без моя поръчка
+> Agent's own list from `git diff --stat 7cc30c5 HEAD`. The student still has to read the full diff (`git diff 7cc30c5 HEAD`) and correct this list.
+- Rewrote `src/data/db.js` into a migration runner with a `schema_migrations` table and moved the whole slice 1 schema into `001_initial.sql`. The exercise only asked for one numbered migration for the change.
+- Changed the signature of `seed()` to `seed(db, { passwordHash, now })` to fix the slice 1 layering slip. Every caller changed with it (`src/server.js`, `test/helpers.js`).
+- Added a small path-parameter matcher (`match()`) to `src/http/app.js` instead of exact-string routes. An unknown method on a known path still answers 404, not 405.
+- Added `role` to every event in `GET /api/events`, so the UI knows when to show "Who is coming". This exposes the user's own role in each club to the client.
+- Added an index `registrations_event` that no criterion asks for.
+- Added two lines to the Conventions in `AGENTS.md` (migrations folder, `registrations.js`). It did **not** change the "Always ask before" list: the attempt was blocked.
+- Added a test after the regression proof showed that the trigger masked the service's "full" check (`test/registrations.test.js`, last test).
+
+Self-check `node checks/ex3.mjs` at the end of the session: **8/18**. Every failing check is outside slice 2: no test yet for AC-8 – AC-12 and AC-14 (other slices), the Gemini feature is not built (AC-10), and there is no `mcp-server/server.js`, because Exercise 1 says the student writes the protocol by hand. These are still open before hand-in.

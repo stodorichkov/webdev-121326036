@@ -63,6 +63,20 @@ Every screen handles loading, empty, error and success; the checklist is in `doc
 ## Architecture
 <!-- Exercise 3. One request traced through every layer, naming the file for each one,
      plus one place where your own code does not match this layering. -->
+> Agent draft (Claude Code, 2026-11-30). The exercise asks the student to write this note; rewrite it in your own words and check every file name.
+
+**One request: Bob presses "Sign up" on the Blitz tournament card.**
+1. *Browser*: `public/app.js` `changeRegistration()` disables the button, shows "Signing up…" and sends `POST /api/events/1/registration` through `api()` with the `sid` cookie.
+2. *Server entry*: `src/server.js` opens the database (`src/data/db.js` runs the migrations in `src/data/migrations/`), wires repositories → services → `createApp`, and hands the request to the handler.
+3. *Route handler*: `src/http/app.js` `match()` picks `'POST /api/events/:id/registration'`, reads the cookie, gets the user from `auth.userForToken()` (`src/services/auth.js`) and calls `registrationService.register(ctx.user, ctx.params.id)`. It contains no rule; it only says "201 on success".
+4. *Service*: `src/services/registrations.js` `register()` holds every rule: signed in (else `unauthenticated`), the event exists (`not_found`), the user is a member of its club (`forbidden`), it has not started, is not already joined, is not full (`conflict`).
+5. *Data access*: `src/data/registrations.js` `findEventFor()` reads the event, places taken, membership role; `insert()` writes the row and translates a database refusal into `'full'` / `'duplicate'`.
+6. *Database*: SQLite table `registrations`; the trigger `registrations_capacity` from `002_registration_capacity.sql` refuses a row past capacity.
+7. *Back*: the service returns `{ message, event }`; `app.js` sends 201 JSON, or maps a `ServiceError.kind` to 400/401/403/404/409 with `{ error }`. `app.js` in the browser redraws the card with the new free places and shows the message (or the error) on it.
+
+**Where the code does not follow the layering.**
+- *Fixed*: `src/data/seed.js` imported `hashPassword` from `src/services/auth.js` (data → service). It now receives the hash from `src/server.js` and `test/helpers.js`.
+- *Kept*: the capacity rule lives twice, in the service and in the database trigger. The service check gives the readable message and covers the normal case; the trigger is the only thing that holds when two processes race for the last place (Goal: "never exceeded"). A test (`AC-6 the service refuses a full event itself…`) makes sure the service check does not silently rely on the trigger.
 
 ## Acceptance criteria
 <!-- Every criterion carries an id. A test proves it by naming that id in its title, for example
@@ -134,3 +148,9 @@ Slice 1 built by Claude Code on 2026-11-01. Checked with `npm test` (19 tests) a
 - Missed: no browser check of the four UI states was done by the agent; `docs/UI.md` is still unticked.
 - Layering slip, to fix in Exercise 3: `src/data/seed.js` imports `hashPassword` from the service layer.
 - Constraint changed in practice: development uses SQLite through `DATABASE_PATH`, not the `DATABASE_URL` that `.env.example` shipped with; both are now listed.
+
+Slice 2 built by Claude Code on 2026-11-30. Checked with `npm test` (44 tests), `npm run coverage` (100% of services) and curl against `npm start`.
+- AC-5, AC-6, AC-7, AC-15 – AC-20 passed in tests and by curl (201 sign-up, 409 already registered, 401 without cookie, 403 for the Hiking Club event and for Bob asking who is coming, 200 for Alice).
+- Reinterpreted: AC-7 did not say what cancelling a registration that does not exist returns; chosen 404 "You are not registered for this event" and written into slice 2.
+- Found by the regression proof: with the service's "full" check commented out, the old tests still passed because the trigger answered the same message. Added a test that the service refuses before the insert.
+- Missed: the UI was not checked in a real browser (no browser in the codespace); `docs/UI.md` is still unticked.

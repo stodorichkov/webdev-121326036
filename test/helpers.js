@@ -6,6 +6,8 @@ import { createUserRepo } from '../src/data/users.js';
 import { createEventRepo } from '../src/data/events.js';
 import { createAuthService, hashPassword } from '../src/services/auth.js';
 import { createEventService } from '../src/services/events.js';
+import { createRegistrationRepo } from '../src/data/registrations.js';
+import { createRegistrationService } from '../src/services/registrations.js';
 import { createApp } from '../src/http/app.js';
 
 export const NOW = new Date('2026-11-01T12:00:00Z');
@@ -20,8 +22,12 @@ export function makeServices({ now = () => NOW } = {}) {
     users,
     auth: createAuthService({ users, now }),
     eventService: createEventService({ events: createEventRepo(db), now }),
+    registrationService: createRegistrationService({ registrations: createRegistrationRepo(db), now }),
   };
 }
+
+/** id of a seeded event by its title */
+export const eventId = (db, title) => db.prepare('SELECT id FROM events WHERE title = ?').get(title).id;
 
 /** a running server on a random port, plus a tiny client that keeps the session cookie */
 export async function startApp() {

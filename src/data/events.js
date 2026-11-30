@@ -33,6 +33,39 @@ export function createEventRepo(db) {
         .map((row) => ({ ...row, role: row.role ?? null }));
     },
 
+    /** the user's role in a club, or null */
+    roleIn(clubId, userId) {
+      return db.prepare('SELECT role FROM memberships WHERE club_id = ? AND user_id = ?').get(clubId, userId)?.role ?? null;
+    },
+
+    /** one event with its club and the number of places taken */
+    findEvent(eventId) {
+      return (
+        db
+          .prepare(
+            `SELECT e.id, e.title, e.starts_at AS startsAt, e.place, e.capacity, e.description,
+                    c.id AS clubId, c.name AS clubName,
+                    (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id) AS taken
+               FROM events e
+               JOIN clubs c ON c.id = e.club_id
+              WHERE e.id = ?`,
+          )
+          .get(eventId) ?? null
+      );
+    },
+
+    insertEvent({ clubId, title, startsAt, place, capacity, description }) {
+      const r = db
+        .prepare('INSERT INTO events (club_id, title, starts_at, place, capacity, description) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(clubId, title, startsAt, place, capacity, description);
+      return Number(r.lastInsertRowid);
+    },
+
+    updateEvent(eventId, { title, startsAt, place, capacity, description }) {
+      db.prepare('UPDATE events SET title = ?, starts_at = ?, place = ?, capacity = ?, description = ? WHERE id = ?')
+        .run(title, startsAt, place, capacity, description, eventId);
+    },
+
     findClub(clubId) {
       return db.prepare('SELECT id, name FROM clubs WHERE id = ?').get(clubId) ?? null;
     },

@@ -82,6 +82,10 @@ export function createApp({ auth, eventService, registrationService, clubService
 
     'GET /api/events': async (req, ctx) => [200, { events: eventService.listUpcoming(ctx.user) }],
 
+    'POST /api/events': async (req, ctx) => [201, eventService.create(ctx.user, await readJson(req))],
+
+    'PUT /api/events/:id': async (req, ctx) => [200, eventService.update(ctx.user, ctx.params.id, await readJson(req))],
+
     'GET /api/clubs': async (req, ctx) => [200, { clubs: clubService.listClubs(ctx.user) }],
 
     'POST /api/clubs/:id/membership': async (req, ctx) => [201, clubService.join(ctx.user, ctx.params.id)],

@@ -171,3 +171,34 @@ test('AC-14 GET /api/clubs lists the clubs; POST /api/clubs/:id/membership is 20
   assert.deepEqual((await call('GET', '/api/events')).body.events.map((e) => e.title), ['Vitosha day hike']);
   assert.equal((await app.client()('GET', '/api/clubs')).status, 401);
 });
+
+test('AC-9 POST /api/events by an organizer is 201 and the club members see the event', async () => {
+  const alice = await signedIn('alice@example.com');
+  const chess = (await alice('GET', '/api/clubs')).body.clubs.find((c) => c.name === 'Chess Club').id;
+  const startsAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+  const res = await alice('POST', '/api/events', { clubId: chess, title: 'Puzzle night', startsAt, place: 'Café', capacity: 8 });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.event.title, 'Puzzle night');
+  const bob = await signedIn('bob@example.com');
+  assert.ok((await bob('GET', '/api/events')).body.events.some((e) => e.title === 'Puzzle night'));
+  const edited = await alice('PUT', `/api/events/${res.body.event.id}`, { title: 'Puzzle night II', startsAt, place: 'Café', capacity: 8 });
+  assert.equal(edited.status, 200);
+  assert.equal(edited.body.event.title, 'Puzzle night II');
+  assert.equal((await alice('POST', '/api/events', { clubId: chess, title: '' })).status, 400);
+});
+
+test('AC-8 a member gets 403 for POST /api/events and PUT /api/events/:id, and no event row changes', async () => {
+  const bob = await signedIn('bob@example.com');
+  const chess = (await bob('GET', '/api/clubs')).body.clubs.find((c) => c.name === 'Chess Club').id;
+  const count = () => app.db.prepare('SELECT COUNT(*) AS n FROM events').get().n;
+  const before = count();
+  const startsAt = new Date(Date.now() + 86_400_000).toISOString();
+  const created = await bob('POST', '/api/events', { clubId: chess, title: 'Mine', startsAt, place: 'Here', capacity: 3 });
+  assert.equal(created.status, 403);
+  const id = eventId(app.db, 'Blitz tournament');
+  const edited = await bob('PUT', `/api/events/${id}`, { title: 'Hacked', startsAt, place: 'Here', capacity: 3 });
+  assert.equal(edited.status, 403);
+  assert.equal(count(), before);
+  assert.equal(app.db.prepare('SELECT title FROM events WHERE id = ?').get(id).title, 'Blitz tournament');
+  assert.equal((await app.client()('POST', '/api/events', {})).status, 401);
+});

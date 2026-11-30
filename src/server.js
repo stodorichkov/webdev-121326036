@@ -2,17 +2,17 @@
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './data/db.js';
-import { seed } from './data/seed.js';
+import { DEMO_PASSWORD, seed } from './data/seed.js';
 import { createUserRepo } from './data/users.js';
 import { createEventRepo } from './data/events.js';
-import { createAuthService } from './services/auth.js';
+import { createAuthService, hashPassword } from './services/auth.js';
 import { createEventService } from './services/events.js';
 import { createApp } from './http/app.js';
 
 const port = Number(process.env.PORT ?? 3000);
 const dbPath = process.env.DATABASE_PATH ?? 'clubseats.db';
 const db = openDb(dbPath);
-seed(db);
+seed(db, { passwordHash: hashPassword(DEMO_PASSWORD) });
 
 const handler = createApp({
   auth: createAuthService({ users: createUserRepo(db) }),

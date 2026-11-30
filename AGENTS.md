@@ -16,7 +16,8 @@ events and sign up, organizers create and edit them. See `SPEC.md` for goals, no
 - Spec check: `node checks/ex2.mjs`
 
 ## Conventions
-- `src/data/` opens the database and holds every SQL statement (`db.js` schema, `users.js`, `events.js`, `seed.js`).
+- `src/data/` opens the database and holds every SQL statement (`db.js` runs migrations, `users.js`, `events.js`, `registrations.js`, `seed.js`).
+- Schema changes are numbered files in `src/data/migrations/` (`001_initial.sql`, `002_…`); `schema_migrations` records which ran. Never edit a committed one: add the next number.
 - `src/services/` holds every rule. A service takes plain objects and a `user`, and throws `ServiceError(kind, message)`; it never imports anything from `src/http/`.
 - `src/http/app.js` is the route table: it reads the request, calls a service, and maps `ServiceError.kind` to a status (`invalid` 400, `unauthenticated` 401, `forbidden` 403, `not_found` 404, `conflict` 409). Errors reach the client as `{ "error": "<sentence a person can read>" }`; unexpected errors are logged and returned as a generic 500.
 - `public/` is the UI: plain HTML, CSS and ES modules, no build step.

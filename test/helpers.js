@@ -1,18 +1,19 @@
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { openDb } from '../src/data/db.js';
-import { seed } from '../src/data/seed.js';
+import { DEMO_PASSWORD, seed } from '../src/data/seed.js';
 import { createUserRepo } from '../src/data/users.js';
 import { createEventRepo } from '../src/data/events.js';
-import { createAuthService } from '../src/services/auth.js';
+import { createAuthService, hashPassword } from '../src/services/auth.js';
 import { createEventService } from '../src/services/events.js';
 import { createApp } from '../src/http/app.js';
 
 export const NOW = new Date('2026-11-01T12:00:00Z');
+const DEMO_HASH = hashPassword(DEMO_PASSWORD);
 
 export function makeServices({ now = () => NOW } = {}) {
   const db = openDb(':memory:');
-  seed(db, NOW);
+  seed(db, { passwordHash: DEMO_HASH, now: NOW });
   const users = createUserRepo(db);
   return {
     db,

@@ -1,16 +1,16 @@
 // Demo data for development. The demo password is public on purpose: it only exists in a local database.
-import { hashPassword } from '../services/auth.js';
+// The caller passes the password hash, so the data layer does not import the service layer.
 
 export const DEMO_PASSWORD = 'password123';
 
-export function seed(db, now = new Date()) {
+export function seed(db, { passwordHash, now = new Date() }) {
   if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0) return;
   const day = 24 * 60 * 60 * 1000;
   const at = (days) => new Date(now.getTime() + days * day).toISOString();
 
   const user = db.prepare('INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?)');
-  const alice = Number(user.run('alice@example.com', 'Alice Organizer', hashPassword(DEMO_PASSWORD)).lastInsertRowid);
-  const bob = Number(user.run('bob@example.com', 'Bob Member', hashPassword(DEMO_PASSWORD)).lastInsertRowid);
+  const alice = Number(user.run('alice@example.com', 'Alice Organizer', passwordHash).lastInsertRowid);
+  const bob = Number(user.run('bob@example.com', 'Bob Member', passwordHash).lastInsertRowid);
 
   const club = db.prepare('INSERT INTO clubs (name) VALUES (?)');
   const chess = Number(club.run('Chess Club').lastInsertRowid);

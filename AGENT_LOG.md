@@ -70,4 +70,23 @@ Checks done: `npm test` before each of the step commits; regression proof (comme
 - Added two lines to the Conventions in `AGENTS.md` (migrations folder, `registrations.js`). It did **not** change the "Always ask before" list: the attempt was blocked.
 - Added a test after the regression proof showed that the trigger masked the service's "full" check (`test/registrations.test.js`, last test).
 
-Self-check `node checks/ex3.mjs` at the end of the session: **8/18**. Every failing check is outside slice 2: no test yet for AC-8 – AC-12 and AC-14 (other slices), the Gemini feature is not built (AC-10), and there is no `mcp-server/server.js`, because Exercise 1 says the student writes the protocol by hand. These are still open before hand-in.
+Self-check `node checks/ex3.mjs` after slice 2: **8/18**. Every failing check was outside slice 2 (see the next entry).
+
+## 2026-11-30 · Exercise 3: the rest of the spec, so that all 18 checks pass (Claude Code)
+- Goal: The student's follow-up was "Направи всичко" (do everything). Build what the self-check still missed: AC-8/AC-9 (organizers create and edit events), AC-10 (Gemini suggestion with timeout and fallback), AC-11 (Sign in with Google), AC-12 (the project MCP server), AC-14 (join a club).
+- Delegated: all of it, including `mcp-server/server.js`. **Exercise 1 says the student writes the protocol code by hand, and the agent wrote it anyway because the student explicitly asked.** The student must read it and be able to explain it at the defence.
+- Autonomy level: high, one commit per step, `npm test` before each; no plan checkpoint with the student this time.
+- Checkpoints: `npm test` (77 tests), `npm run coverage` (100% services), `node mcp-server/check.mjs -- npm run --silent mcp` (12/12), `node checks/ex2.mjs` (32/32), `node checks/ex3.mjs` (18/18), and curl as Alice and Bob for every new endpoint.
+- Went wrong: the first timeout used `AbortSignal.timeout`, whose timer does not keep Node's event loop alive, so the test runner ended the tests early. Replaced with a `setTimeout` + `AbortController` that is cleared after the call. `ex3.mjs` first failed "the model call has a fallback", because it looks for a `catch` in the file that names the provider. Added a real one: a malformed Gemini body is treated as an empty answer, and the service then falls back.
+- Not verified: Gemini and Google were only tested with fake clients. Nobody has called the real APIs, because there is no key or OAuth client in this codespace. The UI was not opened in a browser.
+- Changed by hand: none yet.
+
+### Какво направи агентът без моя поръчка (this session)
+- Added `src/compose.js`, which wires the services for the HTTP server, the MCP server and the tests. `src/server.js` and `test/helpers.js` shrank to use it.
+- Added `src/providers/` for the two external clients (`gemini.js`, `google.js`).
+- Added `npm run mcp:token` (`mcp-server/mcp-token.js`) to print an `MCP_TOKEN` for a user.
+- Added rules no criterion asked for: editing an event cannot lower the capacity below the places taken (409); a new verified Google e-mail creates an account; an unverified one is refused even when it matches no account.
+- Added an `oauth_state` cookie (CSRF protection for the Google callback). A failed Google sign-in returns to `/?auth_error=…`.
+- Added `ping` to the MCP server and an "Invalid request" (-32600) answer.
+- The UI got a clubs list, the event form with "Suggest a description" and an Edit button, and the "Sign in with Google" button.
+- The test client in `test/helpers.js` no longer follows redirects (`redirect: 'manual'`).

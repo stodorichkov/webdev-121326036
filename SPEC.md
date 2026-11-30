@@ -74,6 +74,10 @@ Every screen handles loading, empty, error and success; the checklist is in `doc
 6. *Database*: SQLite table `registrations`; the trigger `registrations_capacity` from `002_registration_capacity.sql` refuses a row past capacity.
 7. *Back*: the service returns `{ message, event }`; `app.js` sends 201 JSON, or maps a `ServiceError.kind` to 400/401/403/404/409 with `{ error }`. `app.js` in the browser redraws the card with the new free places and shows the message (or the error) on it.
 
+**The second front door.** The MCP tool `register_for_event` in `mcp-server/server.js` takes the user from `MCP_TOKEN`
+through `auth.userForToken()` and calls the same `registrationService.register()`; a `ServiceError` becomes a tool result
+with `isError: true` and the same message. Both servers build their services in `src/compose.js`.
+
 **Where the code does not follow the layering.**
 - *Fixed*: `src/data/seed.js` imported `hashPassword` from `src/services/auth.js` (data → service). It now receives the hash from `src/server.js` and `test/helpers.js`.
 - *Kept*: the capacity rule lives twice, in the service and in the database trigger. The service check gives the readable message and covers the normal case; the trigger is the only thing that holds when two processes race for the last place (Goal: "never exceeded"). A test (`AC-6 the service refuses a full event itself…`) makes sure the service check does not silently rely on the trigger.
@@ -129,7 +133,12 @@ Every screen handles loading, empty, error and success; the checklist is in `doc
 | AC-18 | `test/registrations.test.js` "AC-18 …"; `test/http.test.js` "AC-18 …" |
 | AC-19 | `test/registrations.test.js` "AC-19 …"; `test/http.test.js` "AC-19 …" |
 | AC-20 | `test/migrations.test.js` "AC-20 …" |
-| AC-8 – AC-12, AC-14 | not built yet: no test |
+| AC-8 | `test/events.test.js` "AC-8 …"; `test/http.test.js` "AC-8 a member gets 403 for POST /api/events…" |
+| AC-9 | `test/events.test.js` "AC-9 …"; `test/http.test.js` "AC-9 POST /api/events by an organizer is 201…" |
+| AC-10 | `test/suggestions.test.js` "AC-10 …" (fake model clients); `test/http.test.js` "AC-10 with the model down…" |
+| AC-11 | `test/google.test.js` "AC-11 …" (fake Google provider) |
+| AC-12 | `test/mcp.test.js` "AC-12 register_for_event refuses a full event with the same message as the HTTP API…" |
+| AC-14 | `test/clubs.test.js` "AC-14 …"; `test/http.test.js` "AC-14 GET /api/clubs…" |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -151,3 +160,11 @@ Slice 2 built by Claude Code on 2026-11-30. Checked with `npm test` (44 tests), 
 - Reinterpreted: AC-7 did not say what cancelling a registration that does not exist returns; chosen 404 "You are not registered for this event" and written into slice 2.
 - Found by the regression proof: with the service's "full" check commented out, the old tests still passed because the trigger answered the same message. Added a test that the service refuses before the insert.
 - Missed: the UI was not checked in a real browser (no browser in the codespace); `docs/UI.md` is still unticked.
+
+The rest of the spec built by Claude Code on 2026-11-30 (same session). Checked with `npm test` (77 tests), coverage, `node mcp-server/check.mjs` (12/12) and curl.
+- AC-8, AC-9 passed: Alice creates an event (201), Bob gets 403 and no row changes; editing cannot drop the capacity below the places taken (409, an addition).
+- AC-10 passed with fakes and by curl without a key: the fallback "Puzzle night: 2026-12-05 at 18:00 UTC, Cafe. bring snacks", marked `fallback`. **Never run against the real Gemini API** (no key in this codespace).
+- AC-11 passed with a fake Google provider only. **Never run against real Google**: it needs `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and the redirect URI `<PUBLIC_BASE_URL>/api/auth/google/callback` registered in Google Cloud.
+- AC-12 passed: the MCP tool and `POST /api/events/:id/registration` return the same "This event is full".
+- AC-14 passed: joining a club returns 201, joining again 409, and the club's events appear.
+- Reinterpreted: AC-11 does not say what a new, verified Google e-mail does; chosen: it creates an account with no password. An unverified new e-mail is refused too, not only an unverified matching one.

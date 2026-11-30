@@ -38,9 +38,33 @@ It prints one line per check. Fix the failures yourself: the agent may explain a
 
 ## How to start it
 <!-- The exact command, so the lecturer can run your server too. -->
+```bash
+npm run mcp:token -- bob@example.com password123   # prints MCP_TOKEN=... (a session of that user)
+export MCP_TOKEN=...                                # or a Codespaces secret
+npm run mcp                                         # JSON-RPC over stdio; DATABASE_PATH as for npm start
+node mcp-server/check.mjs -- npm run --silent mcp   # conformance self-check
+```
+Tools: `find_lecture` (Exercise 1) and the project tools from `SPEC.md` → MCP tools. Each project tool calls the
+same service function as the HTTP route (`src/services/events.js`, `src/services/registrations.js`), wired in `src/compose.js`.
+
+> Written by Claude Code on 2026-11-30 at the student's explicit request ("do everything"), although Exercise 1
+> says the student writes the protocol code. The student must read `server.js` and be able to explain every branch.
 
 ## Session transcript
 <!-- Paste one full session: initialize, the reply, tools/list, one good tools/call, one that fails. -->
+As Bob (`MCP_TOKEN` from `npm run mcp:token -- bob@example.com password123`), tool list shortened:
+```
+→ {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"demo","version":"1"}}}
+← {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"clubseats","version":"1.0.0"}}}
+→ {"jsonrpc":"2.0","method":"notifications/initialized"}
+   (no reply)
+→ {"jsonrpc":"2.0","id":2,"method":"tools/list"}
+← {"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"find_lecture",...},{"name":"list_upcoming_events",...},{"name":"register_for_event",...},{"name":"cancel_registration",...},{"name":"list_event_registrations",...}]}}
+→ {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"register_for_event","arguments":{"event_id":1}}}
+← {"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\n  \"message\": \"You are registered\",\n  \"event\": {\n    \"id\": 1,\n    \"freePlaces\": 14,\n    \"registered\": true\n  }\n}"}]}}
+→ {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"register_for_event","arguments":{"event_id":2}}}
+← {"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"You are already registered for this event"}],"isError":true}}
+```
 
 ## The description experiment
 <!-- Three sentences: what you changed in the description, whether the model chose the tool differently, and why you think so. -->

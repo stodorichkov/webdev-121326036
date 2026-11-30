@@ -9,6 +9,7 @@
     "dev": "node --disable-warning=ExperimentalWarning --watch src/server.js",
     "test": "node --disable-warning=ExperimentalWarning --test",
     "coverage": "node --disable-warning=ExperimentalWarning --test --experimental-test-coverage --test-coverage-include='src/services/**' --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100 && node --disable-warning=ExperimentalWarning --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=80",
-    "mcp": "node mcp-server/server.js"
+    "mcp": "node --disable-warning=ExperimentalWarning mcp-server/server.js",
+    "mcp:token": "node --disable-warning=ExperimentalWarning mcp-server/mcp-token.js"
   }
 }

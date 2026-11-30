@@ -12,7 +12,8 @@ events and sign up, organizers create and edit them. See `SPEC.md` for goals, no
 - Dev with reload: `npm run dev`
 - Test: `npm test`
 - Coverage: `npm run coverage` (100% of `src/services/**`, 80% of `src/**`)
-- MCP server: `npm run mcp` (`mcp-server/server.js`, still to be written by hand from Exercise 1)
+- MCP server: `npm run mcp` (`mcp-server/server.js`, stdio); get a token with `npm run mcp:token -- <e-mail> <password>` and set it as `MCP_TOKEN`
+- MCP conformance: `node mcp-server/check.mjs -- npm run --silent mcp`
 - Spec check: `node checks/ex2.mjs`
 
 ## Conventions

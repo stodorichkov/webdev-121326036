@@ -157,3 +157,17 @@ test('AC-19 GET /api/events/:id/registrations is 200 for the organizer, 403 for 
   const list = await alice('GET', '/api/events');
   assert.equal(list.body.events.find((e) => e.id === id).role, 'organizer');
 });
+
+test('AC-14 GET /api/clubs lists the clubs; POST /api/clubs/:id/membership is 201, then 409, and the events appear', async () => {
+  const call = app.client();
+  assert.equal((await call('POST', '/api/auth/signup', { email: 'gus@example.com', name: 'Gus', password: 'guspass123' })).status, 201);
+  const { body } = await call('GET', '/api/clubs');
+  const hiking = body.clubs.find((c) => c.name === 'Hiking Club');
+  assert.equal(hiking.role, null);
+  const joined = await call('POST', `/api/clubs/${hiking.id}/membership`);
+  assert.equal(joined.status, 201);
+  assert.equal(joined.body.message, 'You joined Hiking Club');
+  assert.equal((await call('POST', `/api/clubs/${hiking.id}/membership`)).status, 409);
+  assert.deepEqual((await call('GET', '/api/events')).body.events.map((e) => e.title), ['Vitosha day hike']);
+  assert.equal((await app.client()('GET', '/api/clubs')).status, 401);
+});

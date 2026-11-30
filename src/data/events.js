@@ -19,5 +19,27 @@ export function createEventRepo(db) {
         .all(userId, userId, nowIso)
         .map((row) => ({ ...row, registered: Boolean(row.registered) }));
     },
+
+    /** every club, with the user's role in it or null */
+    clubsForUser(userId) {
+      return db
+        .prepare(
+          `SELECT c.id, c.name, m.role
+             FROM clubs c
+             LEFT JOIN memberships m ON m.club_id = c.id AND m.user_id = ?
+            ORDER BY c.name`,
+        )
+        .all(userId)
+        .map((row) => ({ ...row, role: row.role ?? null }));
+    },
+
+    findClub(clubId) {
+      return db.prepare('SELECT id, name FROM clubs WHERE id = ?').get(clubId) ?? null;
+    },
+
+    /** false when the user already belongs to the club */
+    insertMembership(userId, clubId) {
+      return db.prepare("INSERT OR IGNORE INTO memberships (user_id, club_id, role) VALUES (?, ?, 'member')").run(userId, clubId).changes > 0;
+    },
   };
 }

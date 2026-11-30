@@ -20,7 +20,7 @@ test('AC-14 a new user sees every club, joins one as a member, and its upcoming 
   assert.deepEqual(rows.map((r) => r.role), ['member']);
 });
 
-test.skip('AC-14 joining a club twice is a conflict and keeps the organizer role; an unknown club is not_found; no user is unauthenticated', async () => {
+test('AC-14 joining a club twice is a conflict and keeps the organizer role; an unknown club is not_found; no user is unauthenticated', async () => {
   const { auth, clubService, db } = await makeServices();
   const { user: alice } = await auth.signIn({ email: 'alice@example.com', password: DEMO_PASSWORD });
   const chess = (await clubService.listClubs(alice)).find((c) => c.name === 'Chess Club');

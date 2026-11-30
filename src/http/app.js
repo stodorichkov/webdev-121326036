@@ -56,7 +56,7 @@ function match(routes, method, pathname) {
   return null;
 }
 
-export function createApp({ auth, eventService, registrationService, clubService, publicDir, secureCookies = false }) {
+export function createApp({ auth, eventService, registrationService, clubService, suggestionService, publicDir, secureCookies = false }) {
   const routes = {
     'GET /api/health': async () => [200, { ok: true }],
 
@@ -83,6 +83,8 @@ export function createApp({ auth, eventService, registrationService, clubService
     'GET /api/events': async (req, ctx) => [200, { events: eventService.listUpcoming(ctx.user) }],
 
     'POST /api/events': async (req, ctx) => [201, eventService.create(ctx.user, await readJson(req))],
+
+    'POST /api/events/suggestion': async (req, ctx) => [200, await suggestionService.suggest(ctx.user, await readJson(req))],
 
     'PUT /api/events/:id': async (req, ctx) => [200, eventService.update(ctx.user, ctx.params.id, await readJson(req))],
 

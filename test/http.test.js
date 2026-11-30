@@ -202,3 +202,26 @@ test('AC-8 a member gets 403 for POST /api/events and PUT /api/events/:id, and n
   assert.equal(app.db.prepare('SELECT title FROM events WHERE id = ?').get(id).title, 'Blitz tournament');
   assert.equal((await app.client()('POST', '/api/events', {})).status, 401);
 });
+
+test('AC-10 with the model down, POST /api/events/suggestion gives a fallback within 9 s and the form still saves', async () => {
+  const down = await startApp({ model: { generate: async () => { throw new Error('model provider answered 503'); } } });
+  try {
+    const alice = down.client();
+    await alice('POST', '/api/auth/signin', { email: 'alice@example.com', password: DEMO_PASSWORD });
+    const chess = (await alice('GET', '/api/clubs')).body.clubs.find((c) => c.name === 'Chess Club').id;
+    const form = { clubId: chess, title: 'Rapid', startsAt: '2026-12-24T18:00:00.000Z', place: 'Hall', notes: '' };
+    const started = Date.now();
+    const res = await alice('POST', '/api/events/suggestion', form);
+    assert.ok(Date.now() - started < 9000);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.source, 'fallback');
+    const saved = await alice('POST', '/api/events', { ...form, capacity: 4, description: res.body.description });
+    assert.equal(saved.status, 201);
+    assert.equal(saved.body.event.description, 'Rapid: 2026-12-24 at 18:00 UTC, Hall.');
+    const bob = down.client();
+    await bob('POST', '/api/auth/signin', { email: 'bob@example.com', password: DEMO_PASSWORD });
+    assert.equal((await bob('POST', '/api/events/suggestion', form)).status, 403);
+  } finally {
+    await down.close();
+  }
+});

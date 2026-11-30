@@ -36,8 +36,8 @@ rules and knows nothing about HTTP or about MCP. Only the data layer writes SQL.
 that talks to the database directly is a second, unguarded way into your data: never add one.
 
 ## The model feature
-Not built yet (planned in `SPEC.md`: Gemini via `GEMINI_API_KEY`, 8 s timeout, template fallback).
-- The provider is named in exactly one file: 
+A suggested event description (AC-10): `POST /api/events/suggestion` → `src/services/suggestions.js` (8 s timeout, checks, fallback) → `src/providers/gemini.js`. Without `GEMINI_API_KEY` the fallback is used.
+- The provider is named in exactly one file: `src/providers/gemini.js`
 - The key comes from an environment variable and is never committed or logged.
 - Every call has a timeout and a deterministic fallback, so the app still works when the provider is down or rate-limited.
 - The model's output is re-checked against real data before anything is saved or shown.

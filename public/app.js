@@ -1,6 +1,8 @@
-// Browser side: sign-in/sign-up, the upcoming events list, and (slice 2) signing up, cancelling and who is coming.
+// Browser side: sign-in (password or Google), the upcoming events list with sign-up and cancel,
+// clubs to join, and for organizers the event form with a model suggestion and who is coming.
 const $ = (id) => document.getElementById(id);
 let mode = 'signin';
+let editingId = null;
 
 async function api(path, options = {}) {
   let res;
@@ -47,6 +49,7 @@ function signedIn(user) {
   $('who').hidden = false;
   show('events');
   loadEvents();
+  loadClubs();
 }
 
 const when = (iso) => new Date(iso).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' });
@@ -138,6 +141,11 @@ function renderEvent(e) {
   panel.hidden = true;
   panel.id = `who-${e.id}`;
   if (e.role === 'organizer') {
+    const edit = el('button', 'secondary', 'Edit');
+    edit.type = 'button';
+    edit.setAttribute('aria-label', `Edit: ${e.title}`);
+    edit.addEventListener('click', () => startEditing(e));
+    actions.append(edit);
     const who = el('button', 'secondary', 'Who is coming');
     who.type = 'button';
     who.setAttribute('aria-expanded', 'false');
@@ -172,6 +180,159 @@ async function loadEvents() {
   }
 }
 
+// ---- clubs (AC-14) ----
+
+async function loadClubs() {
+  const list = $('clubs');
+  list.replaceChildren();
+  $('clubs-error').hidden = true;
+  $('clubs-status').textContent = 'Loading clubs…';
+  try {
+    const { clubs } = await api('/api/clubs');
+    $('clubs-status').textContent = clubs.length ? '' : 'There are no clubs yet.';
+    list.append(...clubs.map(renderClub));
+    const organized = clubs.filter((c) => c.role === 'organizer');
+    $('ev-club').replaceChildren(...organized.map((c) => Object.assign(document.createElement('option'), { value: c.id, textContent: c.name })));
+    $('form-view').hidden = organized.length === 0;
+  } catch (err) {
+    if (err.status === 401) return signedOut();
+    $('clubs-status').textContent = '';
+    $('clubs-error').textContent = err.message;
+    $('clubs-error').hidden = false;
+  }
+}
+
+function renderClub(c) {
+  const li = el('li');
+  const roles = { organizer: 'You organize this club', member: 'You are a member' };
+  li.append(el('span', '', `${c.name}${c.role ? ` · ${roles[c.role]}` : ''}`));
+  if (!c.role) {
+    const join = el('button', '', 'Join');
+    join.type = 'button';
+    join.setAttribute('aria-label', `Join ${c.name}`);
+    join.addEventListener('click', async () => {
+      join.disabled = true;
+      join.textContent = 'Joining…';
+      try {
+        const { message } = await api(`/api/clubs/${c.id}/membership`, { method: 'POST' });
+        $('clubs-status').textContent = message;
+        await Promise.all([loadClubs(), loadEvents()]);
+        $('clubs-status').textContent = message;
+      } catch (err) {
+        if (err.status === 401) return signedOut();
+        join.disabled = false;
+        join.textContent = 'Join';
+        $('clubs-error').textContent = err.message;
+        $('clubs-error').hidden = false;
+      }
+    });
+    li.append(join);
+  }
+  return li;
+}
+
+// ---- the event form for organizers (AC-8, AC-9, AC-10) ----
+
+const pad = (n) => String(n).padStart(2, '0');
+/** an ISO time as the value of a datetime-local input, in the browser's time zone */
+function toLocalInput(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formFields() {
+  const local = $('ev-start').value;
+  return {
+    clubId: Number($('ev-club').value),
+    title: $('ev-title').value,
+    startsAt: local ? new Date(local).toISOString() : '',
+    place: $('ev-place').value,
+    capacity: Number($('ev-capacity').value),
+    description: $('ev-description').value,
+    notes: $('ev-notes').value,
+  };
+}
+
+function resetForm() {
+  editingId = null;
+  $('event-form').reset();
+  $('ev-club').disabled = false;
+  $('form-title').textContent = 'New event';
+  $('ev-save').textContent = 'Publish event';
+  $('ev-cancel').hidden = true;
+  $('ev-error').hidden = true;
+  $('ev-suggest-status').textContent = '';
+}
+
+function startEditing(e) {
+  resetForm();
+  editingId = e.id;
+  $('ev-club').value = String(e.clubId);
+  $('ev-club').disabled = true;
+  $('ev-title').value = e.title;
+  $('ev-start').value = toLocalInput(e.startsAt);
+  $('ev-place').value = e.place;
+  $('ev-capacity').value = e.capacity;
+  $('ev-description').value = e.description;
+  $('form-title').textContent = `Edit: ${e.title}`;
+  $('ev-save').textContent = 'Save changes';
+  $('ev-cancel').hidden = false;
+  $('ev-success').textContent = '';
+  $('ev-title').focus();
+}
+
+$('ev-cancel').addEventListener('click', resetForm);
+
+$('ev-suggest').addEventListener('click', async () => {
+  const button = $('ev-suggest');
+  button.disabled = true;
+  button.textContent = 'Asking the model…';
+  $('ev-suggest-status').textContent = 'Writing a suggestion. This can take a few seconds.';
+  $('ev-error').hidden = true;
+  try {
+    const { description, source } = await api('/api/events/suggestion', { method: 'POST', body: JSON.stringify(formFields()) });
+    $('ev-description').value = description;
+    $('ev-suggest-status').textContent = source === 'model'
+      ? 'Suggestion from the model: check it and edit it before you save. Date and place come from the form, not from the model.'
+      : 'The model is not available right now, so this is a plain fallback text built from the form. Edit it as you like.';
+  } catch (err) {
+    if (err.status === 401) return signedOut();
+    $('ev-suggest-status').textContent = '';
+    $('ev-error').textContent = err.message;
+    $('ev-error').hidden = false;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Suggest a description';
+  }
+});
+
+$('event-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const button = $('ev-save');
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Saving…';
+  $('ev-error').hidden = true;
+  $('ev-success').textContent = '';
+  try {
+    const { notes, ...fields } = formFields();
+    const { message } = editingId
+      ? await api(`/api/events/${editingId}`, { method: 'PUT', body: JSON.stringify(fields) })
+      : await api('/api/events', { method: 'POST', body: JSON.stringify(fields) });
+    resetForm();
+    $('ev-success').textContent = message;
+    loadEvents();
+  } catch (err) {
+    if (err.status === 401) return signedOut();
+    $('ev-error').textContent = err.message;
+    $('ev-error').hidden = false;
+    button.textContent = label;
+  } finally {
+    button.disabled = false;
+    if (button.textContent === 'Saving…') button.textContent = editingId ? 'Save changes' : 'Publish event';
+  }
+});
+
 $('auth-toggle').addEventListener('click', () => setMode(mode === 'signin' ? 'signup' : 'signin'));
 
 $('auth-form').addEventListener('submit', async (ev) => {
@@ -204,4 +365,14 @@ $('signout').addEventListener('click', async () => {
   }
 });
 
-api('/api/me').then(({ user }) => signedIn(user), signedOut);
+// a failed Google sign-in comes back as /?auth_error=<message>
+const authError = new URLSearchParams(location.search).get('auth_error');
+if (authError) history.replaceState(null, '', '/');
+
+api('/api/me').then(({ user }) => signedIn(user), () => {
+  signedOut();
+  if (authError) {
+    $('auth-error').textContent = authError;
+    $('auth-error').hidden = false;
+  }
+});

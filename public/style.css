@@ -17,7 +17,7 @@ body { margin: 0; }
 main { max-width: 48rem; margin: 0 auto; padding: var(--space-4) var(--space-3); }
 h2 { font-size: var(--text-lg); }
 .field { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-3); max-width: 24rem; }
-input { font: inherit; padding: var(--space-2); min-height: 44px; border: 1px solid var(--border); border-radius: 6px;
+input, select, textarea { font: inherit; padding: var(--space-2); min-height: 44px; border: 1px solid var(--border); border-radius: 6px;
         background: var(--surface); color: var(--text); }
 button { font: inherit; min-height: 44px; padding: var(--space-2) var(--space-3); border-radius: 6px; border: 0;
          background: var(--accent); color: var(--surface); cursor: pointer; }
@@ -39,3 +39,11 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .success { color: var(--accent); font-weight: 600; }
 .who-panel { margin-top: var(--space-2); border-top: 1px solid var(--border); padding-top: var(--space-2); }
 .who-list { margin: var(--space-1) 0; padding-left: var(--space-4); font-size: var(--text-sm); }
+.button { display: inline-flex; align-items: center; min-height: 44px; padding: var(--space-2) var(--space-3); border-radius: 6px;
+          text-decoration: none; }
+a.button.secondary { color: var(--accent); border: 1px solid var(--accent); }
+.clubs { list-style: none; padding: 0; display: grid; gap: var(--space-2); }
+.clubs li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); flex-wrap: wrap;
+            background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: var(--space-2) var(--space-3); }
+#form-view { margin: var(--space-5) 0; }
+.suggestion-label { font-size: var(--text-sm); font-weight: 600; }

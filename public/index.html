@@ -38,6 +38,7 @@
         <button id="auth-submit" type="submit">Sign in</button>
       </form>
       <p><button id="auth-toggle" type="button" class="link">No account yet? Sign up</button></p>
+      <p><a class="button secondary" href="/api/auth/google">Sign in with Google</a></p>
     </section>
 
     <section id="events-view" hidden aria-labelledby="events-title">
@@ -45,6 +46,55 @@
       <p id="events-status" class="status" role="status"></p>
       <p id="events-error" class="error" role="alert" hidden></p>
       <ul id="events" class="cards"></ul>
+
+      <section id="form-view" hidden aria-labelledby="form-title">
+        <h2 id="form-title">New event</h2>
+        <form id="event-form" novalidate>
+          <div class="field">
+            <label for="ev-club">Club</label>
+            <select id="ev-club" required></select>
+          </div>
+          <div class="field">
+            <label for="ev-title">Title</label>
+            <input id="ev-title" required maxlength="120">
+          </div>
+          <div class="field">
+            <label for="ev-start">Starts at</label>
+            <input id="ev-start" type="datetime-local" required>
+          </div>
+          <div class="field">
+            <label for="ev-place">Place</label>
+            <input id="ev-place" required maxlength="200">
+          </div>
+          <div class="field">
+            <label for="ev-capacity">Places</label>
+            <input id="ev-capacity" type="number" min="1" step="1" required>
+          </div>
+          <div class="field">
+            <label for="ev-notes">Notes for the suggestion (not saved)</label>
+            <input id="ev-notes" maxlength="500">
+          </div>
+          <p><button id="ev-suggest" type="button" class="secondary">Suggest a description</button></p>
+          <p id="ev-suggest-status" class="status" role="status"></p>
+          <div class="field">
+            <label for="ev-description">Description</label>
+            <textarea id="ev-description" rows="5" maxlength="600"></textarea>
+          </div>
+          <p id="ev-error" class="error" role="alert" hidden></p>
+          <p id="ev-success" class="success" role="status"></p>
+          <p class="actions">
+            <button id="ev-save" type="submit">Publish event</button>
+            <button id="ev-cancel" type="button" class="secondary" hidden>Stop editing</button>
+          </p>
+        </form>
+      </section>
+
+      <section aria-labelledby="clubs-title">
+        <h2 id="clubs-title">Clubs</h2>
+        <p id="clubs-status" class="status" role="status"></p>
+        <p id="clubs-error" class="error" role="alert" hidden></p>
+        <ul id="clubs" class="clubs"></ul>
+      </section>
     </section>
   </main>
 </body>

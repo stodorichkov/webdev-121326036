@@ -1,0 +1,15 @@
+node_modules
+data
+.git
+.env
+.env.*
+!.env.example
+docs
+test
+.github
+.devcontainer
+.claude
+.gemini
+.vscode
+coverage
+*.db

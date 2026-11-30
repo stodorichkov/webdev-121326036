@@ -13,7 +13,8 @@ export function createGeminiClient({ apiKey, model = 'gemini-2.5-flash', fetch =
       });
       // the status only: the body may echo the prompt, and the key must never reach a log
       if (!res.ok) throw new Error(`model provider answered ${res.status}`);
-      const body = await res.json();
+      // a malformed body is an empty answer, and the service then uses its fallback
+      const body = await res.json().catch(() => null);
       return body?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
     },
   };

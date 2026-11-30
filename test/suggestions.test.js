@@ -92,6 +92,8 @@ test('AC-10 the Gemini client sends the prompt, reads the text, and reports a fa
 
   const empty = createGeminiClient({ apiKey: 'k', model: 'm', fetch: async () => ({ ok: true, json: async () => ({}) }) });
   assert.equal(await empty.generate('p'), '');
+  const garbled = createGeminiClient({ apiKey: 'k', fetch: async () => ({ ok: true, json: async () => { throw new SyntaxError('bad json'); } }) });
+  assert.equal(await garbled.generate('p'), '');
   const limited = createGeminiClient({ apiKey: 'k', fetch: async () => ({ ok: false, status: 429 }) });
   await assert.rejects(limited.generate('p'), /answered 429/);
 

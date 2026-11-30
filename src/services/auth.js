@@ -1,5 +1,5 @@
 // Sign-up, sign-in, sessions. Knows nothing about HTTP or MCP.
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { ServiceError } from './errors.js';
 
 const SESSION_DAYS = 7;
@@ -19,45 +19,47 @@ export function verifyPassword(password, stored) {
   return timingSafeEqual(actual, expected);
 }
 
-const hashToken = (token) => createHash('sha256').update(token).digest('hex');
+export function createAuthService({ users, sessionSecret, now = () => new Date(), google = null }) {
+  if (!sessionSecret) throw new Error('createAuthService needs a sessionSecret');
+  // keyed with SESSION_SECRET: a copy of the sessions table alone cannot be used to forge a cookie
+  const hashToken = (token) => createHmac('sha256', sessionSecret).update(token).digest('hex');
 
-export function createAuthService({ users, now = () => new Date(), google = null }) {
-  function startSession(userId) {
+  async function startSession(userId) {
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(now().getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
-    users.insertSession({ tokenHash: hashToken(token), userId, expiresAt });
+    await users.insertSession({ tokenHash: hashToken(token), userId, expiresAt });
     return { token, expiresAt };
   }
 
   return {
-    signUp({ email, name, password }) {
+    async signUp({ email, name, password }) {
       email = String(email ?? '').trim().toLowerCase();
       name = String(name ?? '').trim();
       password = String(password ?? '');
       if (!EMAIL.test(email)) throw new ServiceError('invalid', 'Enter a valid e-mail address');
       if (!name) throw new ServiceError('invalid', 'Enter your name');
       if (password.length < 8) throw new ServiceError('invalid', 'The password must be at least 8 characters');
-      if (users.findByEmail(email)) throw new ServiceError('conflict', 'An account with this e-mail already exists');
-      const id = users.insert({ email, name, passwordHash: hashPassword(password) });
-      return { user: { id, email, name }, session: startSession(id) };
+      if (await users.findByEmail(email)) throw new ServiceError('conflict', 'An account with this e-mail already exists');
+      const id = await users.insert({ email, name, passwordHash: hashPassword(password) });
+      return { user: { id, email, name }, session: await startSession(id) };
     },
 
-    signIn({ email, password }) {
-      const user = users.findByEmail(String(email ?? '').trim().toLowerCase());
+    async signIn({ email, password }) {
+      const user = await users.findByEmail(String(email ?? '').trim().toLowerCase());
       // same message for unknown e-mail and wrong password, so the form does not reveal who has an account
       if (!user || !verifyPassword(String(password ?? ''), user.password_hash)) {
         throw new ServiceError('unauthenticated', 'Wrong e-mail or password');
       }
-      return { user: { id: user.id, email: user.email, name: user.name }, session: startSession(user.id) };
+      return { user: { id: user.id, email: user.email, name: user.name }, session: await startSession(user.id) };
     },
 
     /** the user behind a session token, or null when it is missing, unknown or expired */
-    userForToken(token) {
+    async userForToken(token) {
       if (!token) return null;
-      const session = users.findSession(hashToken(token));
+      const session = await users.findSession(hashToken(token));
       if (!session) return null;
       if (session.expiresAt <= now().toISOString()) {
-        users.deleteSession(hashToken(token));
+        await users.deleteSession(hashToken(token));
         return null;
       }
       return users.findById(session.userId);
@@ -86,21 +88,21 @@ export function createAuthService({ users, now = () => new Date(), google = null
       const email = String(profile?.email ?? '').trim().toLowerCase();
       if (!subject || !EMAIL.test(email)) throw new ServiceError('unauthenticated', 'Google sign-in failed. Try again.');
 
-      const linked = users.findIdentity('google', subject);
+      const linked = await users.findIdentity('google', subject);
       let userId = linked?.userId;
       if (!userId) {
         if (!profile.emailVerified) {
           throw new ServiceError('forbidden', 'Google has not verified this e-mail address. Sign in with your password first.');
         }
-        const existing = users.findByEmail(email);
-        userId = existing ? existing.id : users.insert({ email, name: String(profile.name ?? '').trim() || email, passwordHash: null });
-        users.insertIdentity({ userId, provider: 'google', subject });
+        const existing = await users.findByEmail(email);
+        userId = existing ? existing.id : await users.insert({ email, name: String(profile.name ?? '').trim() || email, passwordHash: null });
+        await users.insertIdentity({ userId, provider: 'google', subject });
       }
-      return { user: users.findById(userId), session: startSession(userId) };
+      return { user: await users.findById(userId), session: await startSession(userId) };
     },
 
-    signOut(token) {
-      if (token) users.deleteSession(hashToken(token));
+    async signOut(token) {
+      if (token) await users.deleteSession(hashToken(token));
     },
   };
 }

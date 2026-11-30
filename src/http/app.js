@@ -58,22 +58,26 @@ function match(routes, method, pathname) {
   return null;
 }
 
-export function createApp({ auth, eventService, registrationService, clubService, suggestionService, publicDir, secureCookies = false }) {
+export function createApp({ auth, eventService, registrationService, clubService, suggestionService, health, publicDir, secureCookies = false }) {
   const routes = {
-    'GET /api/health': async () => [200, { ok: true }],
+    // 200 when the database answers, 503 when it does not, so the host and the uptime check can tell
+    'GET /health': async () => {
+      const result = await health.check();
+      return [result.db === 'ok' ? 200 : 503, result];
+    },
 
     'POST /api/auth/signup': async (req) => {
-      const { user, session } = auth.signUp(await readJson(req));
+      const { user, session } = await auth.signUp(await readJson(req));
       return [201, { user }, { 'Set-Cookie': sessionCookie(session.token, session.expiresAt, secureCookies) }];
     },
 
     'POST /api/auth/signin': async (req) => {
-      const { user, session } = auth.signIn(await readJson(req));
+      const { user, session } = await auth.signIn(await readJson(req));
       return [200, { user }, { 'Set-Cookie': sessionCookie(session.token, session.expiresAt, secureCookies) }];
     },
 
     'POST /api/auth/signout': async (req, ctx) => {
-      auth.signOut(ctx.token);
+      await auth.signOut(ctx.token);
       return [204, undefined, { 'Set-Cookie': sessionCookie('', null, secureCookies) }];
     },
 
@@ -104,25 +108,25 @@ export function createApp({ auth, eventService, registrationService, clubService
       return [200, { user: ctx.user }];
     },
 
-    'GET /api/events': async (req, ctx) => [200, { events: eventService.listUpcoming(ctx.user) }],
+    'GET /api/events': async (req, ctx) => [200, { events: await eventService.listUpcoming(ctx.user) }],
 
-    'POST /api/events': async (req, ctx) => [201, eventService.create(ctx.user, await readJson(req))],
+    'POST /api/events': async (req, ctx) => [201, await eventService.create(ctx.user, await readJson(req))],
 
     'POST /api/events/suggestion': async (req, ctx) => [200, await suggestionService.suggest(ctx.user, await readJson(req))],
 
-    'PUT /api/events/:id': async (req, ctx) => [200, eventService.update(ctx.user, ctx.params.id, await readJson(req))],
+    'PUT /api/events/:id': async (req, ctx) => [200, await eventService.update(ctx.user, ctx.params.id, await readJson(req))],
 
-    'GET /api/clubs': async (req, ctx) => [200, { clubs: clubService.listClubs(ctx.user) }],
+    'GET /api/clubs': async (req, ctx) => [200, { clubs: await clubService.listClubs(ctx.user) }],
 
-    'POST /api/clubs/:id/membership': async (req, ctx) => [201, clubService.join(ctx.user, ctx.params.id)],
+    'POST /api/clubs/:id/membership': async (req, ctx) => [201, await clubService.join(ctx.user, ctx.params.id)],
 
-    'POST /api/events/:id/registration': async (req, ctx) => [201, registrationService.register(ctx.user, ctx.params.id)],
+    'POST /api/events/:id/registration': async (req, ctx) => [201, await registrationService.register(ctx.user, ctx.params.id)],
 
-    'DELETE /api/events/:id/registration': async (req, ctx) => [200, registrationService.cancel(ctx.user, ctx.params.id)],
+    'DELETE /api/events/:id/registration': async (req, ctx) => [200, await registrationService.cancel(ctx.user, ctx.params.id)],
 
     'GET /api/events/:id/registrations': async (req, ctx) => [
       200,
-      { registrations: registrationService.listRegistrations(ctx.user, ctx.params.id) },
+      { registrations: await registrationService.listRegistrations(ctx.user, ctx.params.id) },
     ],
   };
 
@@ -146,11 +150,11 @@ export function createApp({ auth, eventService, registrationService, clubService
     try {
       if (!found) {
         if (req.method === 'GET' && !url.pathname.startsWith('/api/') && (await serveStatic(url.pathname, res))) return;
-        return send(res, 404, { error: 'Not found' });
+        return send(res, 404, { error: 'There is nothing at this address.' });
       }
       const cookies = parseCookies(req.headers.cookie);
       const token = cookies[COOKIE] || null;
-      const ctx = { token, user: auth.userForToken(token), params: found.params, url, cookies };
+      const ctx = { token, user: await auth.userForToken(token), params: found.params, url, cookies };
       const [status, body, headers] = await found.route(req, ctx);
       send(res, status, body, headers);
     } catch (err) {

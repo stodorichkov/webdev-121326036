@@ -7,18 +7,22 @@ ClubSeats: a student club publishes events with a limited number of places; memb
 events and sign up, organizers create and edit them. See `SPEC.md` for goals, non-goals and acceptance criteria.
 
 ## Commands
-- Install: `npm install` (the server has no npm dependencies; Node 22.9+ is required for `node:sqlite` and the coverage flags)
-- Run: `npm start` (listens on `PORT`, default 3000; SQLite file at `DATABASE_PATH`, default `clubseats.db`, seeded with demo users `alice@example.com` (organizer) and `bob@example.com` (member), password `password123`)
+- Install: `npm install` (one runtime dependency, `pg`; one dev dependency, `@electric-sql/pglite` for the tests; Node 22.9+ for `--env-file-if-exists` and the coverage flags)
+- Run: `npm start` (reads `.env` if present; needs `DATABASE_URL` and `SESSION_SECRET` or exits naming the missing one; listens on `PORT`, default 3000). With `SEED_DEMO=true` an empty database gets the demo users `alice@example.com` (organizer) and `bob@example.com` (member), password `password123`
+- Migrations: run by the app on start (`migrate()` in `src/data/db.js`, files in `src/data/migrations/pg/`); retried every 5 s while the database is down
+- Local PostgreSQL: `docker run -d --rm --name cs-pg -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=clubseats -p 5433:5432 postgres:17-alpine`, then `DATABASE_URL=postgres://postgres:devpass@localhost:5433/clubseats`
+- Docker: `docker build -t myapp .` and `docker run --rm -it -p 3000:3000 --env-file .env myapp`
 - Dev with reload: `npm run dev`
-- Test: `npm test`
+- Test: `npm test` (each test file migrates and seeds one in-process PGlite database and clones it per test; no server needed)
 - Coverage: `npm run coverage` (100% of `src/services/**`, 80% of `src/**`)
 - MCP server: `npm run mcp` (`mcp-server/server.js`, stdio); get a token with `npm run mcp:token -- <e-mail> <password>` and set it as `MCP_TOKEN`
 - MCP conformance: `node mcp-server/check.mjs -- npm run --silent mcp`
 - Spec check: `node checks/ex2.mjs`
 
 ## Conventions
-- `src/data/` opens the database and holds every SQL statement (`db.js` runs migrations, `users.js`, `events.js`, `registrations.js`, `seed.js`).
-- Schema changes are numbered files in `src/data/migrations/` (`001_initial.sql`, `002_…`); `schema_migrations` records which ran. Never edit a committed one: add the next number.
+- `src/data/` opens the database and holds every SQL statement (`db.js` connects and runs migrations, `users.js`, `events.js`, `registrations.js`, `seed.js`). Placeholders are `$1, $2…`; timestamps leave the layer as ISO strings.
+- Schema changes are numbered PostgreSQL files in `src/data/migrations/pg/` (`001_initial.sql`, `002_…`); `schema_migrations` records which ran. Never edit a committed one: add the next number. The `.sql` files directly in `src/data/migrations/` are the SQLite history and are no longer run.
+- `src/config.js` reads the environment; `src/compose.js` wires repositories → services for the HTTP server, the MCP server and the tests.
 - `src/services/` holds every rule. A service takes plain objects and a `user`, and throws `ServiceError(kind, message)`; it never imports anything from `src/http/`.
 - `src/http/app.js` is the route table: it reads the request, calls a service, and maps `ServiceError.kind` to a status (`invalid` 400, `unauthenticated` 401, `forbidden` 403, `not_found` 404, `conflict` 409). Errors reach the client as `{ "error": "<sentence a person can read>" }`; unexpected errors are logged and returned as a generic 500.
 - `public/` is the UI: plain HTML, CSS and ES modules, no build step.
@@ -26,7 +30,7 @@ events and sign up, organizers create and edit them. See `SPEC.md` for goals, no
 - ES modules everywhere (`"type": "module"`). No new npm dependency without asking.
 
 ## Layers
-- Route handler: `src/http/app.js` · Service: `src/services/` · Data access: `src/data/` · Database: SQLite (`node:sqlite`), PostgreSQL from Exercise 4
+- Route handler: `src/http/app.js` · Service: `src/services/` · Data access: `src/data/` · Database: PostgreSQL (Neon in production, PGlite in tests)
 Requests arrive two ways and both end in the same place:
 
 - HTTP route handler → service → data access → database

@@ -1,26 +1,81 @@
+import { after } from 'node:test';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { openDb } from '../src/data/db.js';
+import { PGlite } from '@electric-sql/pglite';
+import { migrate } from '../src/data/db.js';
 import { DEMO_PASSWORD, seed } from '../src/data/seed.js';
 import { hashPassword } from '../src/services/auth.js';
 import { composeServices } from '../src/compose.js';
 import { createApp } from '../src/http/app.js';
 
 export const NOW = new Date('2026-11-01T12:00:00Z');
+export const SECRET = 'test-session-secret';
 const DEMO_HASH = hashPassword(DEMO_PASSWORD);
 
-export function makeServices({ now = () => NOW, ...providers } = {}) {
-  const db = openDb(':memory:');
-  seed(db, { passwordHash: DEMO_HASH, now: NOW });
-  return composeServices(db, { now, ...providers });
+/** the same interface as fromPool() in src/data/db.js, over an in-process PGlite (real PostgreSQL, no server) */
+export function fromPglite(pg) {
+  const over = (c) => ({
+    query: async (sql, params = []) => (await c.query(sql, params)).rows,
+    one: async (sql, params = []) => (await c.query(sql, params)).rows[0] ?? null,
+    run: async (sql, params = []) => (await c.query(sql, params)).affectedRows ?? 0,
+    exec: async (sql) => {
+      await c.exec(sql);
+    },
+  });
+  return {
+    ...over(pg),
+    transaction: (fn) => pg.transaction((tx) => fn(over(tx))),
+    ping: async () => {
+      await pg.query('SELECT 1');
+    },
+    close: () => pg.close(),
+  };
+}
+
+// One migrated and seeded database per test file; every test gets its own clone of it.
+const opened = [];
+let template;
+const templateDb = () => {
+  template ??= (async () => {
+    const pg = new PGlite();
+    const db = fromPglite(pg);
+    await migrate(db);
+    await seed(db, { passwordHash: DEMO_HASH, now: NOW });
+    return pg;
+  })();
+  return template;
+};
+
+/** an empty, migrated database (no seed) */
+export async function emptyDb() {
+  const pg = new PGlite();
+  opened.push(pg);
+  return fromPglite(pg);
+}
+
+export async function testDb() {
+  const pg = await (await templateDb()).clone();
+  opened.push(pg);
+  return fromPglite(pg);
+}
+
+after(async () => {
+  for (const pg of opened) await pg.close();
+  if (template) await (await template).close();
+});
+
+export async function makeServices({ now = () => NOW, ...providers } = {}) {
+  return composeServices(await testDb(), { sessionSecret: SECRET, now, ...providers });
 }
 
 /** id of a seeded event by its title */
-export const eventId = (db, title) => db.prepare('SELECT id FROM events WHERE title = ?').get(title).id;
+export const eventId = async (db, title) => (await db.one('SELECT id FROM events WHERE title = $1', [title])).id;
+export const clubId = async (db, name) => (await db.one('SELECT id FROM clubs WHERE name = $1', [name])).id;
+export const count = async (db, sql, params = []) => (await db.one(sql, params)).n;
 
 /** a running server on a random port, plus a tiny client that keeps the session cookie */
 export async function startApp(options = {}) {
-  const services = makeServices(options);
+  const services = await makeServices(options);
   const handler = createApp({ ...services, publicDir: fileURLToPath(new URL('../public/', import.meta.url)) });
   const server = createServer(handler);
   await new Promise((r) => server.listen(0, r));

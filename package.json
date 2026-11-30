@@ -3,13 +3,21 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.9" },
+  "engines": {
+    "node": ">=22.9"
+  },
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning src/server.js",
-    "dev": "node --disable-warning=ExperimentalWarning --watch src/server.js",
-    "test": "node --disable-warning=ExperimentalWarning --test",
-    "coverage": "node --disable-warning=ExperimentalWarning --test --experimental-test-coverage --test-coverage-include='src/services/**' --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100 && node --disable-warning=ExperimentalWarning --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=80",
-    "mcp": "node --disable-warning=ExperimentalWarning mcp-server/server.js",
-    "mcp:token": "node --disable-warning=ExperimentalWarning mcp-server/mcp-token.js"
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "node --env-file-if-exists=.env --watch src/server.js",
+    "test": "node --test",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include='src/services/**' --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100 && node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=80",
+    "mcp": "node --env-file-if-exists=.env mcp-server/server.js",
+    "mcp:token": "node --env-file-if-exists=.env mcp-server/mcp-token.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1"
   }
 }

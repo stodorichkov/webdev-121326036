@@ -4,18 +4,18 @@ import { ServiceError } from '../src/services/errors.js';
 import { createSuggestionService, fallbackDescription, TIMEOUT_MS } from '../src/services/suggestions.js';
 import { createGeminiClient, geminiFromEnv } from '../src/providers/gemini.js';
 import { DEMO_PASSWORD } from '../src/data/seed.js';
-import { makeServices, NOW } from './helpers.js';
+import { clubId, makeServices, NOW } from './helpers.js';
 
 // Every model here is a fake client: tests never call the provider.
 const fakeModel = (answer) => ({ calls: [], async generate(prompt, opts) { this.calls.push({ prompt, opts }); return typeof answer === 'function' ? answer() : answer; } });
 const never = { generate: () => new Promise(() => {}) };
 
 const later = '2026-11-20T17:30:00.000Z';
-function setup(model, timeoutMs) {
-  const s = makeServices({ model, modelTimeoutMs: timeoutMs });
-  const signIn = (email) => s.auth.signIn({ email, password: DEMO_PASSWORD }).user;
-  const chess = s.db.prepare("SELECT id FROM clubs WHERE name = 'Chess Club'").get().id;
-  return { ...s, alice: signIn('alice@example.com'), bob: signIn('bob@example.com'), form: { clubId: chess, title: 'Endgame night', startsAt: later, place: 'Room 1201', notes: 'Bring a board' } };
+async function setup(model, timeoutMs) {
+  const s = await makeServices({ model, modelTimeoutMs: timeoutMs });
+  const signIn = async (email) => (await s.auth.signIn({ email, password: DEMO_PASSWORD })).user;
+  const chess = await clubId(s.db, 'Chess Club');
+  return { ...s, alice: await signIn('alice@example.com'), bob: await signIn('bob@example.com'), form: { clubId: chess, title: 'Endgame night', startsAt: later, place: 'Room 1201', notes: 'Bring a board' } };
 }
 
 const rejects = (promise, kind, message) =>
@@ -23,7 +23,7 @@ const rejects = (promise, kind, message) =>
 
 test('AC-10 the model answer is shown as a suggestion, and the prompt holds only the form fields', async () => {
   const model = fakeModel('  Sharpen your endgames with friends.  ');
-  const { suggestionService, alice, form } = setup(model);
+  const { suggestionService, alice, form } = await setup(model);
   assert.deepEqual(await suggestionService.suggest(alice, form), { description: 'Sharpen your endgames with friends.', source: 'model' });
   const { prompt, opts } = model.calls[0];
   assert.match(prompt, /Endgame night/);
@@ -33,7 +33,7 @@ test('AC-10 the model answer is shown as a suggestion, and the prompt holds only
 });
 
 test('AC-10 when the model does not answer in time, the fallback comes back marked "fallback"', async () => {
-  const { suggestionService, alice, form } = setup(never, 30);
+  const { suggestionService, alice, form } = await setup(never, 30);
   const started = Date.now();
   const result = await suggestionService.suggest(alice, form);
   assert.equal(result.source, 'fallback');
@@ -51,13 +51,13 @@ test('AC-10 a rate limit, an empty or an over-long answer, or no key at all give
     null,
   ];
   for (const model of cases) {
-    const { suggestionService, alice, form } = setup(model);
+    const { suggestionService, alice, form } = await setup(model);
     assert.equal((await suggestionService.suggest(alice, form)).source, 'fallback');
   }
 });
 
 test('AC-10 only an organizer of the club may ask, with a valid title, future start and place', async () => {
-  const { suggestionService, alice, bob, form } = setup(fakeModel('ok text'));
+  const { suggestionService, alice, bob, form } = await setup(fakeModel('ok text'));
   await rejects(suggestionService.suggest(null, form), 'unauthenticated');
   await rejects(suggestionService.suggest(bob, form), 'forbidden', 'Only organizers of Chess Club can ask for a description');
   await rejects(suggestionService.suggest(alice, { ...form, clubId: 9999 }), 'not_found');
@@ -72,7 +72,7 @@ test('AC-10 the fallback is built from the form only and fits the 600-character 
 });
 
 test('AC-10 the suggestion service uses the real clock and the 8 s timeout by default', async () => {
-  const events = { findClub: () => ({ id: 1, name: 'C' }), roleIn: () => 'organizer' };
+  const events = { findClub: async () => ({ id: 1, name: 'C' }), roleIn: async () => 'organizer' };
   const service = createSuggestionService({ events, model: fakeModel('fine') });
   const result = await service.suggest({ id: 1 }, { clubId: 1, title: 'T', startsAt: '2999-01-01T10:00:00Z', place: 'P' });
   assert.deepEqual(result, { description: 'fine', source: 'model' });

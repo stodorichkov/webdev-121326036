@@ -45,9 +45,9 @@ export function createSuggestionService({ events, model = null, now = () => new 
     async suggest(user, input) {
       if (!user) throw new ServiceError('unauthenticated', 'Sign in to ask for a suggestion');
       const clubId = Number(input?.clubId);
-      const club = Number.isInteger(clubId) && clubId > 0 ? events.findClub(clubId) : null;
+      const club = Number.isInteger(clubId) && clubId > 0 ? await events.findClub(clubId) : null;
       if (!club) throw new ServiceError('not_found', 'There is no such club');
-      if (events.roleIn(club.id, user.id) !== 'organizer') {
+      if ((await events.roleIn(club.id, user.id)) !== 'organizer') {
         throw new ServiceError('forbidden', `Only organizers of ${club.name} can ask for a description`);
       }
       // capacity is not part of the suggestion; a placeholder lets the same field checks run

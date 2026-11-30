@@ -22,6 +22,7 @@ const eventIdSchema = {
 export function createMcpHandler({ services, token }) {
   // looked up on every call, so an expired or signed-out session stops working at once
   const user = () => services.auth.userForToken(token);
+  const as = async (fn) => fn(await user());
 
   const tools = {
     find_lecture: {
@@ -36,29 +37,29 @@ export function createMcpHandler({ services, token }) {
     list_upcoming_events: {
       description: 'Lists the upcoming ClubSeats events of the clubs the signed-in user belongs to, with id, date, place, capacity and free places.',
       inputSchema: { type: 'object', properties: {} },
-      run: () => text(services.eventService.listUpcoming(user())),
+      run: async () => text(await as((u) => services.eventService.listUpcoming(u))),
     },
     register_for_event: {
       description: 'Signs the signed-in user up for one ClubSeats event by id. Refused with a clear message when the event is full, has started, or is already joined.',
       inputSchema: eventIdSchema,
-      run: ({ event_id: id }) => text(services.registrationService.register(user(), id)),
+      run: async ({ event_id: id }) => text(await as((u) => services.registrationService.register(u, id))),
     },
     cancel_registration: {
       description: "Cancels the signed-in user's own registration for one ClubSeats event by id, which frees the place for someone else.",
       inputSchema: eventIdSchema,
-      run: ({ event_id: id }) => text(services.registrationService.cancel(user(), id)),
+      run: async ({ event_id: id }) => text(await as((u) => services.registrationService.cancel(u, id))),
     },
     list_event_registrations: {
       description: 'Lists the members registered for one ClubSeats event (name, e-mail, time of sign-up). Only organizers of the event\'s club may call it.',
       inputSchema: eventIdSchema,
-      run: ({ event_id: id }) => text({ registrations: services.registrationService.listRegistrations(user(), id) }),
+      run: async ({ event_id: id }) => text({ registrations: await as((u) => services.registrationService.listRegistrations(u, id)) }),
     },
   };
 
   const reply = (id, result) => ({ jsonrpc: '2.0', id, result });
   const fail = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
 
-  return function handle(message) {
+  return async function handle(message) {
     const { id, method, params } = message ?? {};
     const isNotification = id === undefined || id === null;
     if (message?.jsonrpc !== '2.0' || typeof method !== 'string') return isNotification ? null : fail(id, -32600, 'Invalid request');
@@ -75,7 +76,7 @@ export function createMcpHandler({ services, token }) {
         const tool = Object.hasOwn(tools, params?.name ?? '') ? tools[params.name] : null;
         if (!tool) return fail(id, -32602, `Unknown tool: ${params?.name}`);
         try {
-          return reply(id, tool.run(params.arguments ?? {}));
+          return reply(id, await tool.run(params.arguments ?? {}));
         } catch (err) {
           // a refused rule is a tool result the model can read, not a protocol error
           if (err instanceof ServiceError) return reply(id, toolError(err.message));
@@ -89,25 +90,50 @@ export function createMcpHandler({ services, token }) {
   };
 }
 
+/** stands in for the services when the database cannot be opened: every project tool answers why */
+function unavailable(reason) {
+  const fail = () => {
+    throw new ServiceError('unavailable', `The ClubSeats database is not available: ${reason}`);
+  };
+  const any = new Proxy({}, { get: () => fail });
+  return { auth: { userForToken: async () => null }, eventService: any, registrationService: any };
+}
+
 /** reads stdin line by line and writes one reply per request; logs only to stderr */
 export function serve({ services, token, input = process.stdin, output = process.stdout }) {
   const handle = createMcpHandler({ services, token });
   const lines = createInterface({ input });
+  // replies go out in the order the requests came in
+  let queue = Promise.resolve();
   lines.on('line', (line) => {
     if (!line.trim()) return;
-    let answer;
-    try {
-      answer = handle(JSON.parse(line));
-    } catch {
-      answer = { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } };
-    }
-    if (answer) output.write(`${JSON.stringify(answer)}\n`);
+    queue = queue.then(async () => {
+      let message;
+      try {
+        message = JSON.parse(line);
+      } catch {
+        return output.write(`${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } })}\n`);
+      }
+      const answer = await handle(message);
+      if (answer) output.write(`${JSON.stringify(answer)}\n`);
+    });
   });
+  lines.done = () => new Promise((resolve) => lines.on('close', () => queue.then(resolve)));
   return lines;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { openServices } = await import('../src/compose.js');
   if (!process.env.MCP_TOKEN) console.error('MCP_TOKEN is not set: the ClubSeats tools will answer "sign in". Run: npm run mcp:token -- <e-mail> <password>');
-  serve({ services: openServices(process.env), token: process.env.MCP_TOKEN || null });
+  let services;
+  try {
+    services = openServices(process.env);
+    await services.prepare();
+  } catch (err) {
+    // without a database the lecture tool still works and the project tools say why they cannot
+    console.error(`ClubSeats data is not available (${err.message}); only find_lecture will work.`);
+    services = unavailable(err.message);
+  }
+  const lines = serve({ services, token: process.env.MCP_TOKEN || null });
+  lines.done().then(() => services.db?.close?.());
 }

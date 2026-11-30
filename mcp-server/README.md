@@ -41,7 +41,8 @@ It prints one line per check. Fix the failures yourself: the agent may explain a
 ```bash
 npm run mcp:token -- bob@example.com password123   # prints MCP_TOKEN=... (a session of that user)
 export MCP_TOKEN=...                                # or a Codespaces secret
-npm run mcp                                         # JSON-RPC over stdio; DATABASE_PATH as for npm start
+npm run mcp                                         # JSON-RPC over stdio; DATABASE_URL and SESSION_SECRET as for npm start
+                                                    # (without them only find_lecture works and the other tools say why)
 node mcp-server/check.mjs -- npm run --silent mcp   # conformance self-check
 ```
 Tools: `find_lecture` (Exercise 1) and the project tools from `SPEC.md` → MCP tools. Each project tool calls the

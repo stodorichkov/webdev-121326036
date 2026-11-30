@@ -26,8 +26,8 @@ Club events
 - No native mobile app; the web UI is responsive instead.
 
 ## Constraints
-- Runs in a GitHub codespace on Node 22 with no npm dependencies for the server (built-in `node:http`, `node:sqlite`, `node:crypto`, `node:test`).
-- Relational database: SQLite in development behind a data layer, so Exercise 4 can move to PostgreSQL by changing only `src/data/`.
+- Runs on Node 22 with one runtime npm dependency, `pg` (built-in `node:http`, `node:crypto`, `node:test` for the rest).
+- Relational database: PostgreSQL (Neon in production) behind the data layer in `src/data/`; the tests run on PGlite, the same PostgreSQL in-process.
 - Passwords are never stored as readable text: they are hashed with scrypt and a per-user salt.
 - Secrets (session secret, Google client secret, model API key) come only from environment variables or Codespaces secrets, never from a file in git.
 - Every endpoint except sign-up, sign-in and the health check requires a signed-in user; authorization is checked in the service layer.
@@ -71,7 +71,7 @@ Every screen handles loading, empty, error and success; the checklist is in `doc
 3. *Route handler*: `src/http/app.js` `match()` picks `'POST /api/events/:id/registration'`, reads the cookie, gets the user from `auth.userForToken()` (`src/services/auth.js`) and calls `registrationService.register(ctx.user, ctx.params.id)`. It contains no rule; it only says "201 on success".
 4. *Service*: `src/services/registrations.js` `register()` holds every rule: signed in (else `unauthenticated`), the event exists (`not_found`), the user is a member of its club (`forbidden`), it has not started, is not already joined, is not full (`conflict`).
 5. *Data access*: `src/data/registrations.js` `findEventFor()` reads the event, places taken, membership role; `insert()` writes the row and translates a database refusal into `'full'` / `'duplicate'`.
-6. *Database*: SQLite table `registrations`; the trigger `registrations_capacity` from `002_registration_capacity.sql` refuses a row past capacity.
+6. *Database*: PostgreSQL table `registrations`; the trigger `registrations_capacity` from `src/data/migrations/pg/002_registration_capacity.sql` locks the event row and refuses a row past capacity.
 7. *Back*: the service returns `{ message, event }`; `app.js` sends 201 JSON, or maps a `ServiceError.kind` to 400/401/403/404/409 with `{ error }`. `app.js` in the browser redraws the card with the new free places and shows the message (or the error) on it.
 
 **The second front door.** The MCP tool `register_for_event` in `mcp-server/server.js` takes the user from `MCP_TOKEN`

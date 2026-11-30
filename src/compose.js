@@ -1,6 +1,6 @@
 // Wiring: data access → services. The HTTP server, the MCP server and the tests all build the app here,
 // so both front doors get exactly the same rules.
-import { openDb } from './data/db.js';
+import { connect, migrate } from './data/db.js';
 import { DEMO_PASSWORD, seed } from './data/seed.js';
 import { createUserRepo } from './data/users.js';
 import { createEventRepo } from './data/events.js';
@@ -10,27 +10,37 @@ import { createEventService } from './services/events.js';
 import { createRegistrationService } from './services/registrations.js';
 import { createClubService } from './services/clubs.js';
 import { createSuggestionService } from './services/suggestions.js';
+import { createHealthService } from './services/health.js';
 import { geminiFromEnv } from './providers/gemini.js';
 import { googleFromEnv } from './providers/google.js';
+import { readConfig } from './config.js';
 
 /** every service over one database; tests fix `now` and pass fake providers */
-export function composeServices(db, { now, model = null, modelTimeoutMs, google = null } = {}) {
+export function composeServices(db, { sessionSecret, now, model = null, modelTimeoutMs, google = null }) {
   const users = createUserRepo(db);
   const events = createEventRepo(db);
   return {
     db,
     users,
-    auth: createAuthService({ users, now, google }),
+    auth: createAuthService({ users, sessionSecret, now, google }),
     eventService: createEventService({ events, now }),
     registrationService: createRegistrationService({ registrations: createRegistrationRepo(db), now }),
     clubService: createClubService({ events }),
     suggestionService: createSuggestionService({ events, model, now, timeoutMs: modelTimeoutMs }),
+    health: createHealthService({ db }),
   };
 }
 
-/** the database at DATABASE_PATH, migrated and seeded, with its services */
+/**
+ * The services over DATABASE_URL. Connecting is lazy, so this works while the database is down;
+ * prepare() runs the migrations (and the demo seed when SEED_DEMO=true) once it answers.
+ */
 export function openServices(env = process.env) {
-  const db = openDb(env.DATABASE_PATH ?? 'clubseats.db');
-  seed(db, { passwordHash: hashPassword(DEMO_PASSWORD) });
-  return composeServices(db, { model: geminiFromEnv(env), google: googleFromEnv(env) });
+  const config = readConfig(env);
+  const db = connect(config.databaseUrl);
+  const prepare = async () => {
+    await migrate(db);
+    if (config.seedDemo) await seed(db, { passwordHash: hashPassword(DEMO_PASSWORD) });
+  };
+  return { config, prepare, ...composeServices(db, { sessionSecret: config.sessionSecret, model: geminiFromEnv(env), google: googleFromEnv(env) }) };
 }

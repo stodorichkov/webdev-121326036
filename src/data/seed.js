@@ -1,34 +1,34 @@
-// Demo data for development. The demo password is public on purpose: it only exists in a local database.
+// Demo data for development. The demo password is public on purpose: it only exists in a demo database.
 // The caller passes the password hash, so the data layer does not import the service layer.
 
 export const DEMO_PASSWORD = 'password123';
 
-export function seed(db, { passwordHash, now = new Date() }) {
-  if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0) return;
+export async function seed(db, { passwordHash, now = new Date() }) {
+  if ((await db.one('SELECT COUNT(*)::int AS n FROM users')).n > 0) return;
   const day = 24 * 60 * 60 * 1000;
   const at = (days) => new Date(now.getTime() + days * day).toISOString();
+  const id = async (sql, params) => (await db.one(`${sql} RETURNING id`, params)).id;
 
-  const user = db.prepare('INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?)');
-  const alice = Number(user.run('alice@example.com', 'Alice Organizer', passwordHash).lastInsertRowid);
-  const bob = Number(user.run('bob@example.com', 'Bob Member', passwordHash).lastInsertRowid);
+  const user = 'INSERT INTO users (email, name, password_hash) VALUES ($1, $2, $3)';
+  const alice = await id(user, ['alice@example.com', 'Alice Organizer', passwordHash]);
+  const bob = await id(user, ['bob@example.com', 'Bob Member', passwordHash]);
 
-  const club = db.prepare('INSERT INTO clubs (name) VALUES (?)');
-  const chess = Number(club.run('Chess Club').lastInsertRowid);
-  const hiking = Number(club.run('Hiking Club').lastInsertRowid);
+  const chess = await id('INSERT INTO clubs (name) VALUES ($1)', ['Chess Club']);
+  const hiking = await id('INSERT INTO clubs (name) VALUES ($1)', ['Hiking Club']);
 
-  const member = db.prepare('INSERT INTO memberships (user_id, club_id, role) VALUES (?, ?, ?)');
-  member.run(alice, chess, 'organizer');
-  member.run(bob, chess, 'member');
-  member.run(alice, hiking, 'member');
+  const member = 'INSERT INTO memberships (user_id, club_id, role) VALUES ($1, $2, $3)';
+  await db.run(member, [alice, chess, 'organizer']);
+  await db.run(member, [bob, chess, 'member']);
+  await db.run(member, [alice, hiking, 'member']);
 
-  const event = db.prepare('INSERT INTO events (club_id, title, starts_at, place, capacity, description) VALUES (?, ?, ?, ?, ?, ?)');
-  const blitz = Number(event.run(chess, 'Blitz tournament', at(3), 'Block 1, room 1201', 16, 'Five-minute games, Swiss system.').lastInsertRowid);
-  const sim = Number(event.run(chess, 'Simultaneous exhibition', at(7), 'Library hall', 2, 'One master against everyone.').lastInsertRowid);
-  event.run(chess, 'Last month opening lecture', at(-30), 'Block 2, room 2140', 30, 'Already happened.');
-  event.run(hiking, 'Vitosha day hike', at(10), 'Meet at Dragalevtsi lift', 12, 'Bring water and good shoes.');
+  const event = 'INSERT INTO events (club_id, title, starts_at, place, capacity, description) VALUES ($1, $2, $3, $4, $5, $6)';
+  const blitz = await id(event, [chess, 'Blitz tournament', at(3), 'Block 1, room 1201', 16, 'Five-minute games, Swiss system.']);
+  const sim = await id(event, [chess, 'Simultaneous exhibition', at(7), 'Library hall', 2, 'One master against everyone.']);
+  await db.run(event, [chess, 'Last month opening lecture', at(-30), 'Block 2, room 2140', 30, 'Already happened.']);
+  await db.run(event, [hiking, 'Vitosha day hike', at(10), 'Meet at Dragalevtsi lift', 12, 'Bring water and good shoes.']);
 
-  const reg = db.prepare('INSERT INTO registrations (user_id, event_id) VALUES (?, ?)');
-  reg.run(alice, blitz);
-  reg.run(alice, sim);
-  reg.run(bob, sim);
+  const reg = 'INSERT INTO registrations (user_id, event_id) VALUES ($1, $2)';
+  await db.run(reg, [alice, blitz]);
+  await db.run(reg, [alice, sim]);
+  await db.run(reg, [bob, sim]);
 }

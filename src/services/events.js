@@ -26,8 +26,8 @@ export function createEventService({ events, now = () => new Date() }) {
     if (!user) throw new ServiceError('unauthenticated', 'Sign in to see events');
   }
 
-  function organizerOf(user, club, action) {
-    if (events.roleIn(club.id, user.id) !== 'organizer') {
+  async function organizerOf(user, club, action) {
+    if ((await events.roleIn(club.id, user.id)) !== 'organizer') {
       throw new ServiceError('forbidden', `Only organizers of ${club.name} can ${action}`);
     }
   }
@@ -39,35 +39,36 @@ export function createEventService({ events, now = () => new Date() }) {
 
   return {
     /** AC-4: upcoming events of the user's clubs, sorted by start time, with free places */
-    listUpcoming(user) {
+    async listUpcoming(user) {
       signedIn(user);
       return events.upcomingForUser(user.id, now().toISOString());
     },
 
     /** AC-8, AC-9: an organizer creates an event in their club */
-    create(user, input) {
+    async create(user, input) {
       signedIn(user);
       const id = byId(input?.clubId);
-      const club = id ? events.findClub(id) : null;
+      const club = id ? await events.findClub(id) : null;
       if (!club) throw new ServiceError('not_found', 'There is no such club');
-      organizerOf(user, club, 'create its events');
+      await organizerOf(user, club, 'create its events');
       const fields = cleanEvent(input, now());
-      return { message: 'The event is published', event: events.findEvent(events.insertEvent({ clubId: club.id, ...fields })) };
+      const created = await events.insertEvent({ clubId: club.id, ...fields });
+      return { message: 'The event is published', event: await events.findEvent(created) };
     },
 
     /** AC-8: an organizer edits an event of their club; the capacity never drops below the places taken */
-    update(user, eventId, input) {
+    async update(user, eventId, input) {
       signedIn(user);
       const id = byId(eventId);
-      const event = id ? events.findEvent(id) : null;
+      const event = id ? await events.findEvent(id) : null;
       if (!event) throw new ServiceError('not_found', 'There is no such event');
-      organizerOf(user, { id: event.clubId, name: event.clubName }, 'edit its events');
+      await organizerOf(user, { id: event.clubId, name: event.clubName }, 'edit its events');
       const fields = cleanEvent(input, now());
       if (fields.capacity < event.taken) {
         throw new ServiceError('conflict', `The capacity cannot be lower than the ${event.taken} members already registered`);
       }
-      events.updateEvent(event.id, fields);
-      return { message: 'The event is saved', event: events.findEvent(event.id) };
+      await events.updateEvent(event.id, fields);
+      return { message: 'The event is saved', event: await events.findEvent(event.id) };
     },
   };
 }

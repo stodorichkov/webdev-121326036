@@ -34,3 +34,26 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Went wrong: The first coverage run missed two branches in `auth.js` (nullish name/password); added tests for them. A `pkill -f` killed its own shell and an edit had to be re-run. The UI was not checked in a browser.
 - Changed by hand: None yet.
 
+
+## 2026-11-30 · Exercise 3: slice 2, signing up for an event (Claude Code)
+- Goal: Work through Exercise 3: one feature from the database to the screen (sign up for an event, cancel, organizer sees who is coming), with tests, in small commits, then push.
+- Delegated: The student's whole request was "do Exercise 3, commit and push", so the agent did everything. That includes the steps the exercise reserves for the student: choosing the feature, writing AC-15 – AC-20, reviewing the plan, the architecture note and the diff review. **The student still has to review and own those parts.**
+- Autonomy level: high. The agent wrote and committed every step on its own, ran `npm test` before each commit, and pushed at the end because the student asked for it.
+- Checkpoints: the plan below was written before any code. After that, one commit per step with `npm test` and `git diff --staged` first; a regression proof (rule commented out → named test fails → `git restore`); curl checks for 201/409/401/403; `node checks/ex3.mjs`.
+- Went wrong: the agent tried to rewrite the "Always ask before" list in `AGENTS.md`. Claude Code's auto-mode classifier blocked it, because an agent should not edit its own guardrails. The list is unchanged, and step 3 (edit the list, then test it with "Install the package dayjs") is left to the student. The dayjs test is meant for Gemini CLI, so it was not run here.
+- Changed by hand: none yet.
+
+### Plan (reviewed before any code)
+1. **Spec.** Slice 2 in `SPEC.md` reuses AC-5/6/7 and adds AC-15 – AC-20, with the traceability table.
+2. **Migration.** Move the schema from the string in `src/data/db.js` into numbered files `src/data/migrations/001_initial.sql` and `002_registration_capacity.sql`. A `schema_migrations` table records what has run. 002 adds an index on `registrations(event_id)` and a `BEFORE INSERT` trigger that aborts a registration past capacity (AC-20). The same commit fixes the slice 1 layering slip: `src/data/seed.js` stops importing `hashPassword` from the service layer and takes the hash as an argument.
+3. **Service + rule test.** `src/data/registrations.js` (SQL only) and `src/services/registrations.js` with `register(user, eventId)` and `cancel(user, eventId)`. The service refuses a full event (409), a second registration (409), an event that has started (409), a missing event (404) and a missing registration (404). It throws `ServiceError` and never mentions HTTP. Tests go in `test/registrations.test.js`.
+4. **Endpoints + API tests.** Add path parameters to the route table in `src/http/app.js`: `POST` and `DELETE /api/events/:id/registration`, and `GET /api/events/:id/registrations`. The handlers only read the id, call the service and pick the status.
+5. **Authorization.** In the service, not the route: no user → `unauthenticated` (401); not a member of the event's club → `forbidden` (403); `listRegistrations` only for an organizer of that club, otherwise 403.
+6. **UI.** "Sign up" and "Cancel" buttons on each card, each with busy, success and error messages. Organizers get a "Who is coming" panel with loading, empty and error states.
+7. **Final.** Architecture note, log, `USAGE.md`, `node checks/ex3.mjs`, push.
+
+Променено при прегледа:
+- The first draft checked "is the event full" in the route handler before calling the service. Moved it into `registrations.register`, so the MCP tool `register_for_event` gets the same rule (AC-12).
+- The first draft answered 403 for a missing session. Corrected: no session is 401 (the client does not know who you are); signed in but not a member or organizer is 403.
+- The first draft also built "join a club" (AC-14). Dropped: it was not asked for in this slice and would have added a second table write path.
+- The capacity rule is in the service **and** in a database trigger. This is kept on purpose: the service gives the readable message, and the trigger is the guarantee if two processes race (Goals: "never exceeded"). It is the layering exception named in the architecture note.

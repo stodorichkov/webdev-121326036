@@ -43,7 +43,20 @@ async function readJson(req) {
   }
 }
 
-export function createApp({ auth, eventService, publicDir, secureCookies = false }) {
+/** the route whose pattern fits, with its :params; patterns are 'METHOD /path/:name' */
+function match(routes, method, pathname) {
+  const parts = pathname.split('/');
+  for (const [key, route] of Object.entries(routes)) {
+    const [m, pattern] = key.split(' ');
+    const want = pattern.split('/');
+    if (m !== method || want.length !== parts.length) continue;
+    const params = {};
+    if (want.every((w, i) => (w.startsWith(':') ? ((params[w.slice(1)] = parts[i]), true) : w === parts[i]))) return { route, params };
+  }
+  return null;
+}
+
+export function createApp({ auth, eventService, registrationService, publicDir, secureCookies = false }) {
   const routes = {
     'GET /api/health': async () => [200, { ok: true }],
 
@@ -68,6 +81,10 @@ export function createApp({ auth, eventService, publicDir, secureCookies = false
     },
 
     'GET /api/events': async (req, ctx) => [200, { events: eventService.listUpcoming(ctx.user) }],
+
+    'POST /api/events/:id/registration': async (req, ctx) => [201, registrationService.register(ctx.user, ctx.params.id)],
+
+    'DELETE /api/events/:id/registration': async (req, ctx) => [200, registrationService.cancel(ctx.user, ctx.params.id)],
   };
 
   async function serveStatic(pathname, res) {
@@ -86,15 +103,15 @@ export function createApp({ auth, eventService, publicDir, secureCookies = false
 
   return async function handler(req, res) {
     const url = new URL(req.url, 'http://localhost');
-    const route = routes[`${req.method} ${url.pathname}`];
+    const found = match(routes, req.method, url.pathname);
     try {
-      if (!route) {
+      if (!found) {
         if (req.method === 'GET' && !url.pathname.startsWith('/api/') && (await serveStatic(url.pathname, res))) return;
         return send(res, 404, { error: 'Not found' });
       }
       const token = parseCookies(req.headers.cookie)[COOKIE] || null;
-      const ctx = { token, user: auth.userForToken(token) };
-      const [status, body, headers] = await route(req, ctx);
+      const ctx = { token, user: auth.userForToken(token), params: found.params };
+      const [status, body, headers] = await found.route(req, ctx);
       send(res, status, body, headers);
     } catch (err) {
       if (err instanceof ServiceError) return send(res, STATUS[err.kind] ?? 400, { error: err.message });

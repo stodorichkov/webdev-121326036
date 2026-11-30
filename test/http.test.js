@@ -1,10 +1,17 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEMO_PASSWORD } from '../src/data/seed.js';
-import { startApp } from './helpers.js';
+import { eventId, startApp } from './helpers.js';
 
 let app;
 before(async () => { app = await startApp(); });
+
+async function signedIn(email) {
+  const call = app.client();
+  assert.equal((await call('POST', '/api/auth/signin', { email, password: DEMO_PASSWORD })).status, 200);
+  return call;
+}
+const rows = (title) => app.db.prepare('SELECT user_id AS userId FROM registrations WHERE event_id = ?').all(eventId(app.db, title));
 after(() => app.close());
 
 test('AC-3 GET /api/events without a session cookie is 401 with no event data', async () => {
@@ -65,4 +72,53 @@ test('bad JSON is 400, unknown routes are 404, the UI and health check are serve
   assert.equal(page.status, 200);
   assert.match(page.body, /<title>ClubSeats<\/title>/);
   assert.equal((await call('GET', '/api/health')).body.ok, true);
+});
+
+test('AC-5 POST /api/events/:id/registration is 201 "You are registered" with the new free places', async () => {
+  const call = await signedIn('bob@example.com');
+  const id = eventId(app.db, 'Blitz tournament');
+  const res = await call('POST', `/api/events/${id}/registration`);
+  assert.equal(res.status, 201);
+  assert.equal(res.body.message, 'You are registered');
+  assert.deepEqual(res.body.event, { id, freePlaces: 14, registered: true });
+  const list = await call('GET', '/api/events');
+  assert.equal(list.body.events.find((e) => e.id === id).registered, true);
+});
+
+test('AC-15 signing up twice over HTTP is 409 and leaves one row', async () => {
+  const call = await signedIn('bob@example.com');
+  const res = await call('POST', `/api/events/${eventId(app.db, 'Simultaneous exhibition')}/registration`);
+  assert.equal(res.status, 409);
+  assert.equal(res.body.error, 'You are already registered for this event');
+  assert.equal(rows('Simultaneous exhibition').filter((r) => r.userId === app.users.findByEmail('bob@example.com').id).length, 1);
+});
+
+test('AC-6 a full event is 409 "This event is full" and no row is added', async () => {
+  const signup = app.client();
+  const { body } = await signup('POST', '/api/auth/signup', { email: 'erin@example.com', name: 'Erin', password: 'erinpass12' });
+  app.db.prepare("INSERT INTO memberships (user_id, club_id, role) SELECT ?, id, 'member' FROM clubs WHERE name = 'Chess Club'").run(body.user.id);
+  const res = await signup('POST', `/api/events/${eventId(app.db, 'Simultaneous exhibition')}/registration`);
+  assert.equal(res.status, 409);
+  assert.equal(res.body.error, 'This event is full');
+  assert.equal(rows('Simultaneous exhibition').length, 2);
+});
+
+test('AC-7 DELETE /api/events/:id/registration is 200, frees a place, and a second DELETE is 404', async () => {
+  const call = await signedIn('alice@example.com');
+  const id = eventId(app.db, 'Simultaneous exhibition');
+  const res = await call('DELETE', `/api/events/${id}/registration`);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.message, 'Your registration is cancelled');
+  assert.deepEqual(res.body.event, { id, freePlaces: 1, registered: false });
+  const again = await call('DELETE', `/api/events/${id}/registration`);
+  assert.equal(again.status, 404);
+  assert.equal(again.body.error, 'You are not registered for this event');
+  assert.equal((await call('POST', `/api/events/${id}/registration`)).status, 201, 'the freed place can be taken again');
+});
+
+test('an unknown event id over HTTP is 404', async () => {
+  const call = await signedIn('bob@example.com');
+  assert.equal((await call('POST', '/api/events/9999/registration')).status, 404);
+  assert.equal((await call('POST', '/api/events/abc/registration')).status, 404);
+  assert.equal((await call('PUT', '/api/events/1/registration')).status, 404);
 });

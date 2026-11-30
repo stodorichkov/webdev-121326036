@@ -35,6 +35,7 @@ export async function startApp() {
   const handler = createApp({
     auth: services.auth,
     eventService: services.eventService,
+    registrationService: services.registrationService,
     publicDir: fileURLToPath(new URL('../public/', import.meta.url)),
   });
   const server = createServer(handler);

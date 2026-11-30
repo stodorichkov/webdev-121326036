@@ -103,15 +103,12 @@ Every screen handles loading, empty, error and success; the checklist is in `doc
 - [AC-14] A signed-in user sees the list of clubs and can join one as a member; the club's upcoming events then appear in their events list, and one row appears in `memberships` with role `member`.
 
 ### Slice 2: signing up for an event and cancelling
-Endpoints: `POST /api/events/:id/registration` (sign up, 201), `DELETE /api/events/:id/registration` (cancel, 200),
-`GET /api/events/:id/registrations` (organizer view, 200). Refusals: 401 signed out, 403 not allowed, 404 unknown event
-or no registration to cancel, 409 when the rule says no.
-- [AC-5], [AC-6], [AC-7] above: sign-up answers 201, a full event answers 409 "This event is full", cancelling answers 200 with the new free places; cancelling a registration that does not exist answers 404.
+- [AC-5], [AC-6], [AC-7] above, over `POST /api/events/:id/registration` (sign-up answers 201; a full event answers 409 "This event is full") and `DELETE /api/events/:id/registration` (cancelling answers 200 with the new free places; cancelling a registration that does not exist answers 404).
 - [AC-15] A member who signs up for an event they are already registered for gets 409 "You are already registered for this event", and `registrations` still holds one row for them.
 - [AC-16] A member who signs up for or cancels a registration of an event that has already started gets 409 "This event has already started", and no row in `registrations` changes.
 - [AC-17] A signed-in user who is not a member of the event's club gets 403 when they try to sign up, and no row appears in `registrations`.
 - [AC-18] A request to any of the three registration endpoints without a valid session cookie gets 401, and no row in `registrations` changes.
-- [AC-19] An organizer of the event's club sees the registered members (name, e-mail, time of sign-up) of that event; a member who is not an organizer of that club gets 403 and no names; an unknown event gets 404.
+- [AC-19] Through `GET /api/events/:id/registrations`, an organizer of the event's club sees the registered members (name, e-mail, time of sign-up) of that event; a member who is not an organizer of that club gets 403 and no names; an unknown event gets 404.
 - [AC-20] The database itself refuses a registration past the capacity (trigger from migration `002_registration_capacity.sql`), so two sign-ups for the last place cannot both succeed even if they bypass the service.
 
 ## Traceability

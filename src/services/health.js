@@ -7,17 +7,17 @@ export function createHealthService({ db, timeoutMs = 3000 }) {
       const late = new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error(`no answer within ${timeoutMs} ms`)), timeoutMs);
       });
-      try {
-        await Promise.race([db.ping(), late]);
-        return { status: 'ok', db: 'ok' };
-      } catch (err) {
-        // the reason goes to the log only; the response says just "down"
-        // a refused connection is an AggregateError with an empty message and a code
-        console.error('health: the database does not answer:', err.message || err.code);
-        return { status: 'error', db: 'down' };
-      } finally {
-        clearTimeout(timer);
-      }
+      const answered = await Promise.race([db.ping(), late]).then(
+        () => true,
+        (err) => {
+          // the reason goes to the log only; the response says just "down".
+          // A refused connection is an AggregateError with an empty message and a code.
+          console.error('health: the database does not answer:', err.message || err.code);
+          return false;
+        },
+      );
+      clearTimeout(timer);
+      return answered ? { status: 'ok', db: 'ok' } : { status: 'error', db: 'down' };
     },
   };
 }

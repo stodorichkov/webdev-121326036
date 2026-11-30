@@ -34,7 +34,7 @@ test('AC-6 a full event is refused with "This event is full" and no new row', ()
 });
 
 test('AC-6 AC-15 when the database refuses a racing insert, the same messages come back', () => {
-  const event = { id: 1, startsAt: '2999-01-01T00:00:00Z', capacity: 5, taken: 0, registered: false, role: 'member' };
+  const event = { id: 1, clubName: 'X', startsAt: '2999-01-01T00:00:00Z', capacity: 5, taken: 0, registered: false, role: 'member' };
   const fake = (outcome) => ({ findEventFor: () => event, insert: () => outcome });
   const user = { id: 9 };
   rejects(() => createRegistrationService({ registrations: fake('full') }).register(user, 1), 'conflict', 'This event is full');
@@ -81,7 +81,7 @@ test('an unknown or malformed event id is not_found', () => {
 
 test('the registration service uses the real clock when none is passed', () => {
   const { registrationService, bob } = setup();
-  const service = createRegistrationService({ registrations: { findEventFor: () => ({ id: 1, startsAt: '2000-01-01T00:00:00Z' }) } });
+  const service = createRegistrationService({ registrations: { findEventFor: () => ({ id: 1, role: 'member', startsAt: '2000-01-01T00:00:00Z' }) } });
   rejects(() => service.register(bob, 1), 'conflict', 'This event has already started');
   assert.ok(registrationService);
 });
@@ -94,4 +94,30 @@ test('AC-20 the data layer turns the capacity trigger and the primary key into "
   assert.equal(repo.insert(Number(lastInsertRowid), id('Simultaneous exhibition')), 'full');
   assert.equal(repo.insert(alice.id, id('Blitz tournament')), 'duplicate');
   assert.throws(() => repo.insert(bob.id, 9999), /FOREIGN KEY/);
+});
+
+test('AC-17 a signed-in user who is not a member of the club is forbidden and no row appears', () => {
+  const { registrationService, bob, id, rows } = setup();
+  rejects(() => registrationService.register(bob, id('Vitosha day hike')), 'forbidden', 'Only members of Hiking Club can sign up for its events');
+  assert.equal(rows('Vitosha day hike').length, 0);
+});
+
+test('AC-18 no user is unauthenticated for every registration action, and nothing changes', () => {
+  const { registrationService, id, rows } = setup();
+  const blitz = id('Blitz tournament');
+  rejects(() => registrationService.register(null, blitz), 'unauthenticated');
+  rejects(() => registrationService.cancel(undefined, blitz), 'unauthenticated');
+  rejects(() => registrationService.listRegistrations(null, blitz), 'unauthenticated');
+  assert.equal(rows('Blitz tournament').length, 1);
+});
+
+test('AC-19 an organizer sees who is registered; a plain member is forbidden; an unknown event is not_found', () => {
+  const { registrationService, alice, bob, id } = setup();
+  const list = registrationService.listRegistrations(alice, id('Simultaneous exhibition'));
+  assert.deepEqual(list.map((r) => [r.name, r.email]), [['Alice Organizer', 'alice@example.com'], ['Bob Member', 'bob@example.com']]);
+  assert.ok(list.every((r) => r.registeredAt));
+  rejects(() => registrationService.listRegistrations(bob, id('Simultaneous exhibition')), 'forbidden', 'Only organizers of Chess Club can see who is registered');
+  rejects(() => registrationService.listRegistrations(alice, id('Vitosha day hike')), 'forbidden', 'Only organizers of Hiking Club can see who is registered');
+  rejects(() => registrationService.listRegistrations(alice, 9999), 'not_found');
+  assert.deepEqual(registrationService.listRegistrations(alice, id('Last month opening lecture')), []);
 });

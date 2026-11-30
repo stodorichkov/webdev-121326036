@@ -7,7 +7,7 @@ export function createEventRepo(db) {
       return db
         .prepare(
           `SELECT e.id, e.title, e.starts_at AS startsAt, e.place, e.capacity, e.description,
-                  c.id AS clubId, c.name AS clubName,
+                  c.id AS clubId, c.name AS clubName, m.role AS role,
                   e.capacity - (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id) AS freePlaces,
                   EXISTS (SELECT 1 FROM registrations r WHERE r.event_id = e.id AND r.user_id = ?) AS registered
              FROM events e

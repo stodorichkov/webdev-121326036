@@ -30,6 +30,19 @@ export function createRegistrationRepo(db) {
       }
     },
 
+    /** who is registered for an event, in sign-up order */
+    listForEvent(eventId) {
+      return db
+        .prepare(
+          `SELECT u.name, u.email, r.created_at AS registeredAt
+             FROM registrations r
+             JOIN users u ON u.id = r.user_id
+            WHERE r.event_id = ?
+            ORDER BY r.created_at, r.rowid`,
+        )
+        .all(eventId);
+    },
+
     /** true when a row was deleted */
     delete(userId, eventId) {
       return db.prepare('DELETE FROM registrations WHERE user_id = ? AND event_id = ?').run(userId, eventId).changes > 0;

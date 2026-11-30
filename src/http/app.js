@@ -85,6 +85,11 @@ export function createApp({ auth, eventService, registrationService, publicDir, 
     'POST /api/events/:id/registration': async (req, ctx) => [201, registrationService.register(ctx.user, ctx.params.id)],
 
     'DELETE /api/events/:id/registration': async (req, ctx) => [200, registrationService.cancel(ctx.user, ctx.params.id)],
+
+    'GET /api/events/:id/registrations': async (req, ctx) => [
+      200,
+      { registrations: registrationService.listRegistrations(ctx.user, ctx.params.id) },
+    ],
   };
 
   async function serveStatic(pathname, res) {

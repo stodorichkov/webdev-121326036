@@ -6,6 +6,7 @@ const ALREADY = 'You are already registered for this event';
 
 export function createRegistrationService({ registrations, now = () => new Date() }) {
   function eventFor(user, eventId) {
+    if (!user) throw new ServiceError('unauthenticated', 'Sign in to sign up for events');
     const id = Number(eventId);
     const event = Number.isInteger(id) && id > 0 ? registrations.findEventFor(id, user.id) : null;
     if (!event) throw new ServiceError('not_found', 'There is no such event');
@@ -23,9 +24,10 @@ export function createRegistrationService({ registrations, now = () => new Date(
   }
 
   return {
-    /** AC-5, AC-6, AC-15, AC-16 */
+    /** AC-5, AC-6, AC-15, AC-16, AC-17 */
     register(user, eventId) {
       const event = eventFor(user, eventId);
+      if (!event.role) throw new ServiceError('forbidden', `Only members of ${event.clubName} can sign up for its events`);
       notStarted(event);
       if (event.registered) throw new ServiceError('conflict', ALREADY);
       if (event.taken >= event.capacity) throw new ServiceError('conflict', FULL);
@@ -44,6 +46,15 @@ export function createRegistrationService({ registrations, now = () => new Date(
         throw new ServiceError('not_found', 'You are not registered for this event');
       }
       return { message: 'Your registration is cancelled', event: summary(user, event.id) };
+    },
+
+    /** AC-19: only an organizer of the event's club sees who is coming */
+    listRegistrations(user, eventId) {
+      const event = eventFor(user, eventId);
+      if (event.role !== 'organizer') {
+        throw new ServiceError('forbidden', `Only organizers of ${event.clubName} can see who is registered`);
+      }
+      return registrations.listForEvent(event.id);
     },
   };
 }

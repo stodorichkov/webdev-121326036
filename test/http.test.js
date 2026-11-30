@@ -122,3 +122,38 @@ test('an unknown event id over HTTP is 404', async () => {
   assert.equal((await call('POST', '/api/events/abc/registration')).status, 404);
   assert.equal((await call('PUT', '/api/events/1/registration')).status, 404);
 });
+
+test('AC-18 the registration endpoints without a cookie are 401 and change nothing', async () => {
+  const anon = app.client();
+  const id = eventId(app.db, 'Blitz tournament');
+  const before = rows('Blitz tournament').length;
+  for (const [method, path] of [['POST', `/api/events/${id}/registration`], ['DELETE', `/api/events/${id}/registration`], ['GET', `/api/events/${id}/registrations`]]) {
+    const res = await anon(method, path);
+    assert.equal(res.status, 401, `${method} ${path}`);
+    assert.equal(res.body.registrations, undefined);
+  }
+  assert.equal(rows('Blitz tournament').length, before);
+});
+
+test('AC-17 signing up for an event of a club you are not in is 403 and adds no row', async () => {
+  const call = await signedIn('bob@example.com');
+  const res = await call('POST', `/api/events/${eventId(app.db, 'Vitosha day hike')}/registration`);
+  assert.equal(res.status, 403);
+  assert.equal(res.body.error, 'Only members of Hiking Club can sign up for its events');
+  assert.equal(rows('Vitosha day hike').length, 0);
+});
+
+test('AC-19 GET /api/events/:id/registrations is 200 for the organizer, 403 for a member, 404 for no event', async () => {
+  const id = eventId(app.db, 'Simultaneous exhibition');
+  const alice = await signedIn('alice@example.com');
+  const ok = await alice('GET', `/api/events/${id}/registrations`);
+  assert.equal(ok.status, 200);
+  assert.ok(ok.body.registrations.some((r) => r.email === 'bob@example.com'));
+  const bob = await signedIn('bob@example.com');
+  const no = await bob('GET', `/api/events/${id}/registrations`);
+  assert.equal(no.status, 403);
+  assert.equal(no.body.registrations, undefined);
+  assert.equal((await alice('GET', '/api/events/9999/registrations')).status, 404);
+  const list = await alice('GET', '/api/events');
+  assert.equal(list.body.events.find((e) => e.id === id).role, 'organizer');
+});

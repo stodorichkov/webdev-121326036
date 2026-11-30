@@ -1,4 +1,4 @@
-// Browser side: two screens for slice 1, sign-in/sign-up and the upcoming events list.
+// Browser side: sign-in/sign-up, the upcoming events list, and (slice 2) signing up, cancelling and who is coming.
 const $ = (id) => document.getElementById(id);
 let mode = 'signin';
 
@@ -51,6 +51,59 @@ function signedIn(user) {
 
 const when = (iso) => new Date(iso).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' });
 
+const el = (tag, className, text) => Object.assign(document.createElement(tag), className ? { className } : {}, text ? { textContent: text } : {});
+
+/** sign up or cancel; the card is redrawn with the answer, and the message stays on it */
+async function changeRegistration(e, li, button) {
+  const signUp = !e.registered;
+  button.disabled = true;
+  button.textContent = signUp ? 'Signing up…' : 'Cancelling…';
+  try {
+    const { message, event } = await api(`/api/events/${e.id}/registration`, { method: signUp ? 'POST' : 'DELETE' });
+    const next = renderEvent({ ...e, ...event });
+    li.replaceWith(next);
+    setNote(next, message, false);
+    next.querySelector('button')?.focus();
+  } catch (err) {
+    if (err.status === 401) return signedOut();
+    button.disabled = false;
+    button.textContent = signUp ? 'Sign up' : 'Cancel registration';
+    setNote(li, err.message, true);
+  }
+}
+
+function setNote(li, text, isError) {
+  const note = li.querySelector('.note');
+  note.textContent = text;
+  note.className = `note ${isError ? 'error' : 'success'}`;
+}
+
+/** organizer panel: loading, empty, error, list */
+async function toggleWhoIsComing(e, li, button) {
+  const panel = li.querySelector('.who-panel');
+  if (!panel.hidden) {
+    panel.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    return;
+  }
+  panel.hidden = false;
+  button.setAttribute('aria-expanded', 'true');
+  panel.replaceChildren(el('p', 'status', 'Loading registrations…'));
+  try {
+    const { registrations } = await api(`/api/events/${e.id}/registrations`);
+    if (registrations.length === 0) {
+      panel.replaceChildren(el('p', 'status', 'Nobody has signed up yet. Members see this event in their list and can sign up there.'));
+      return;
+    }
+    const list = el('ol', 'who-list');
+    list.append(...registrations.map((r) => el('li', '', `${r.name} · ${r.email}`)));
+    panel.replaceChildren(el('p', 'status', `${registrations.length} of ${e.capacity} places taken`), list);
+  } catch (err) {
+    if (err.status === 401) return signedOut();
+    panel.replaceChildren(el('p', 'error', err.message));
+  }
+}
+
 function renderEvent(e) {
   const li = document.createElement('li');
   li.className = 'card';
@@ -73,6 +126,28 @@ function renderEvent(e) {
     badge.textContent = 'You are registered';
     li.append(badge);
   }
+  const actions = el('div', 'actions');
+  if (e.registered || e.freePlaces > 0) {
+    const button = el('button', e.registered ? 'secondary' : '', e.registered ? 'Cancel registration' : 'Sign up');
+    button.type = 'button';
+    button.setAttribute('aria-label', `${button.textContent}: ${e.title}`);
+    button.addEventListener('click', () => changeRegistration(e, li, button));
+    actions.append(button);
+  }
+  const panel = el('div', 'who-panel');
+  panel.hidden = true;
+  panel.id = `who-${e.id}`;
+  if (e.role === 'organizer') {
+    const who = el('button', 'secondary', 'Who is coming');
+    who.type = 'button';
+    who.setAttribute('aria-expanded', 'false');
+    who.setAttribute('aria-controls', panel.id);
+    who.addEventListener('click', () => toggleWhoIsComing(e, li, who));
+    actions.append(who);
+  }
+  const note = el('p', 'note');
+  note.setAttribute('role', 'status');
+  li.append(actions, note, panel);
   return li;
 }
 

@@ -90,3 +90,20 @@ Self-check `node checks/ex3.mjs` after slice 2: **8/18**. Every failing check wa
 - Added `ping` to the MCP server and an "Invalid request" (-32600) answer.
 - The UI got a clubs list, the event form with "Suggest a description" and an Edit button, and the "Sign in with Google" button.
 - The test client in `test/helpers.js` no longer follows redirects (`redirect: 'manual'`).
+
+## 2026-11-30 · Exercise 4: deployable build and readiness draft (Claude Code)
+- Goal: Work through Exercise 4 as far as an agent can without the student's accounts: PostgreSQL, the start-up variable check, `/health`, error handling, Dockerfile, the secret search, the coverage gate, and a READINESS draft.
+- Delegated: the code steps (1, 2, 4, 5, 6) and the drafts of `READINESS.md` and this entry. **Not done, because they need the student's accounts or a browser:** Neon (3), Render and Auto-Deploy (7), the Google redirect URI (8), the persistence proof (9), the live break-it checks, DevTools, the waterfall and the two-account test (10), `docs/UI.md` with screenshots (13), and `liveUrl` in `course.json` (14). The architecture table in `SPEC.md` (11) is also left out, because the exercise says the student writes it and the agent may only review it.
+- Asked the student first, as `AGENTS.md` requires: installing `pg` + `@electric-sql/pglite` (dev). Answer: yes. Rewriting the committed SQLite migrations 001/002 in place: auto mode blocked it first, then the student chose a new folder `src/data/migrations/pg/` instead. The SQLite files stay as history.
+- Autonomy level: high; one commit per working step, `npm test` before each.
+- Checkpoints: 86 tests on PGlite; the app against a real PostgreSQL 17 in Docker (migrations, sign-in, events, cancel, 400/401/404); the Docker image (200 with a database, 503 with a wrong `DATABASE_URL`, exit with "missing SESSION_SECRET" without one); `docker pause` on the database (503 in 3 s); the coverage gate pushed broken on purpose (run 46460925961, red: "98.60% branch coverage does not meet threshold of 100%") and green again (run 46461944733).
+- Went wrong / false claims about the deployment:
+  - The agent expected `/health` to answer 503 when the database stopped responding. With `docker pause` it **hung** instead, because `pg` waits forever on an open connection. Fixed: a 3 s race in the health check and a 10 s `query_timeout` on the pool.
+  - The first version ran the migrations before listening, so with a wrong `DATABASE_URL` the container **crashed** instead of answering 503. Fixed: listen first, retry the migrations every 5 s.
+  - The commit "Exercise 4: coverage gate" (the restore) was pushed **red**, because the agent had changed `health.js` after its last local coverage run. V8 counted a `finally` block as an untaken branch. Fixed in the next commit, and the run is green.
+  - With a session cookie, `/health` looked up the user in the database first and would have answered 500 instead of 503. This was found while the agent re-read its own READINESS claims. Fixed and tested.
+  - The log line for a refused connection was empty (`AggregateError` has no message). It now logs the code (`ECONNREFUSED`).
+  - `test/google.test.js` was killed by SIGTERM (exit 143) after six tests: each PGlite clone holds its own WASM memory, and a dozen stayed open until the end of the file. Fixed in `test/helpers.js`: a test's databases are closed in `afterEach`.
+  - A scratch file `_t.mjs` (PGlite timing test) was left in the repo root after a stopped command. It was never committed and was deleted.
+- Secret search commands: `git log -p | grep -i -c -E 'secret|password|token|api_key'` (324 hits, all harmless); the stricter search over added lines, for 16+ character values after `=`/`:` and known key shapes (`AIza`, `GOCSPX-`, `ghp_`, a Neon URL with a password), found only code references. `git ls-files` shows no `.env`, `.pem` or `.key`.
+- Changed by hand: none yet.

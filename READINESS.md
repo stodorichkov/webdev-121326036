@@ -59,7 +59,7 @@ Screen: **Upcoming events** (`public/app.js` `loadEvents()`).
 - Error: the server's sentence, or "Cannot reach the server. Check your connection and try again." when offline.
 - Success: the event cards; after "Sign up", the card redraws with "You are registered" and the new number of free places.
 
-How I checked: by reading the code only. **Not checked yet in a browser** (Slow 4G, new account, Offline in DevTools). The codespace has no browser the agent can drive.
+How I checked: in headless Chromium (Playwright) against the app running locally, 2026-12-12. A held-back `/api/events` for loading, a new account with no club for empty, the request aborted as offline for error, and "Sign up" for success. Screenshots are in `docs/screenshots/state-*.png`, listed in `docs/UI.md`. **Not checked yet on the live site.**
 
 ## 5. Request waterfall
 
@@ -99,7 +99,7 @@ Expected from the code, to be confirmed: `index.html` → `style.css` and `app.j
 2. ~~**No rate limit on sign-in or sign-up.**~~ Fixed after the peer review (REVIEW.md R3): 10 failed sign-ins and 10 sign-ups per client address in 15 minutes, then 429. Remaining gap: the counts live in memory (reset on restart, one instance only), and on Render `TRUST_PROXY=true` must be set, or every visitor shares the proxy's address. Which `X-Forwarded-For` entry Render adds is not verified yet on the live site.
 3. **Clubs can only be created by the seed.** There is no screen for a club or an organizer, so an empty production database is unusable without `SEED_DEMO`. Next step: a club-creation endpoint for a first admin.
 4. **`gemini-2.5-flash` is deprecated** and Google routes it to Gemini 3.5 Flash-Lite from 2026-12-01 (pricing page, read 2026-11-30). Next step: set `MODEL_NAME` explicitly and re-check the price.
-5. **UI checklist unchecked.** `docs/UI.md` is all unticked: no browser check, contrast measurement or screenshots yet. Next step: go through it on the live site.
+5. **UI checked locally, not on the live site.** All 17 items in `docs/UI.md` are ticked with evidence and screenshots from headless Chromium against the local app (REVIEW.md, reply to R4). Next step: repeat the four states and the keyboard flow on the deployed site.
 6. **Single Render instance on the free plan.** It sleeps after inactivity, and the first request takes tens of seconds. Next step: accept for the course; a paid instance otherwise.
 7. **Expired sessions are deleted only when someone uses them.** Unused expired rows stay in `sessions`. Next step: delete rows past `expires_at` on start-up or daily.
 

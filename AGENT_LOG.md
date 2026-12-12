@@ -161,3 +161,19 @@ Self-check `node checks/ex3.mjs` after slice 2: **8/18**. Every failing check wa
   - report R1/R2 privately to the peer and the instructor;
   - set `DEMO_PASSWORD` and `TRUST_PROXY=true` on Render, redeploy, and repeat the checks on the live site;
   - the browser items of `docs/UI.md`.
+
+## 2026-12-12 · Exercise 5, continued: the UI checklist in a browser (Claude Code)
+- Goal: The student said "направи ги вместо мен, давам ти права" (do them for me, I give you the rights) for the rest of the list.
+- Installed, with that permission:
+  - Playwright and Chromium in the session scratchpad, **not** in the project (package.json is unchanged);
+  - Chromium's system libraries with `sudo` (`npx playwright install-deps chromium`), in this codespace only.
+- Done: the 9 browser-only items of `docs/UI.md`, checked in headless Chromium against the app running locally with the demo seed. 10 screenshots are in `docs/screenshots/`. `checks/ex4.mjs` went from 26/29 to 28/29.
+- Went wrong:
+  - The first run raced (an intercepted request was released while its route was being replaced).
+  - The second run found no "Sign up" button, because the first run had already signed Bob up. The database was reset and everything was run once more from a clean seed.
+  - `pkill -f "node src/server.js"` matched the agent's own shell command and killed it.
+- Not done, still not possible from here:
+  - `liveUrl`, Render variables and the live re-checks (no Render access, nothing deployed);
+  - DEFENSE.md in the student's own words;
+  - owning the verdicts;
+  - reporting R1/R2 privately to the peer and the instructor (no private channel; a GitHub issue would be public).

@@ -13,28 +13,28 @@ the text is readable, and nothing jumps around while it loads.
 
 - [x] **One spacing scale and one type scale.** Sizes come from a small set of design tokens, not from numbers typed where they were needed.
   - how I checked: `public/style.css` defines `--space-1…5` and `--text-sm…xl` in `:root`; `grep -nE "(margin|padding|gap|font-size):[^;]*[0-9](px|rem)" public/style.css` finds no spacing or font size typed outside them (the only raw sizes are `min-height: 44px`, the card `min-height: 7rem` and widths).
-- [ ] **Responsive at 380, 768 and 1280 pixels wide.** No horizontal scrollbar, no text running under another element.
-  - how I checked: not checked yet: needs DevTools device mode in a browser. Code only: `main` has `max-width: 48rem`, `.bar`, `.actions` and the club rows wrap (`flex-wrap: wrap`), fields have `max-width: 24rem`.
-- [ ] **Nothing jumps while the page loads.** Images and cards reserve their space before their content arrives.
-  - how I checked: not checked yet: needs the Performance panel (layout shift). Code only: cards reserve `min-height: 7rem`; there are no images.
+- [x] **Responsive at 380, 768 and 1280 pixels wide.** No horizontal scrollbar, no text running under another element.
+  - how I checked: locally (`npm start` against PostgreSQL 17 in Docker, demo seed) in headless Chromium 160 driven by Playwright, 2026-12-12; not yet on the live site. Signed in as Bob, the viewport set to 380, 768 and 1280 px: `scrollWidth` equals the viewport width each time (380/380, 768/768, 1280/1280) and no element's right edge passes it. Looked at the three screenshots for text running under other elements: none.
+- [x] **Nothing jumps while the page loads.** Images and cards reserve their space before their content arrives.
+  - how I checked: locally (`npm start` against PostgreSQL 17 in Docker, demo seed) in headless Chromium 160 driven by Playwright, 2026-12-12; not yet on the live site. A `PerformanceObserver` for `layout-shift` during a reload with every API call slowed by 800 ms: cumulative layout shift **0.042**, under the 0.1 that counts as good, but not zero. The cards reserve `min-height: 7rem`; the small shift is the list growing below the status line.
 
 ## The four states, on every screen
 
 A screen that only handles "it worked" is a screen that lies to the user on the day it matters.
 
-- [ ] **Loading.** Something tells the user the app is working, within about 100 ms.
-  - how I checked: not checked in a browser yet. Code: `public/app.js:166` "Loading events…", `:189` "Loading clubs…", `:94` "Loading registrations…", each in a `role="status"` paragraph.
-- [ ] **Empty.** The screen says what this list is for and what to do next, instead of showing nothing.
-  - how I checked: not checked in a browser yet. Code: `public/app.js:170` "There are no upcoming events in your clubs yet. Check back later, or ask an organizer to publish one."
-- [ ] **Error.** A sentence a person can read. Never a raw JSON body, never a stack trace, never just "Error".
-  - how I checked: not checked in a browser yet. Code: `public/app.js:16-19` shows the server's `error` sentence or "Cannot reach the server. Check your connection and try again.", in `role="alert"` paragraphs; the server never sends a stack trace (`test/http.test.js` "an unexpected error is a generic 500").
-- [ ] **Success.** The user can see that what they did took effect, without reloading the page to find out.
-  - how I checked: not checked in a browser yet. Code: `public/app.js:129` redraws the card with "You are registered" and the new free places.
+- [x] **Loading.** Something tells the user the app is working, within about 100 ms.
+  - how I checked: locally (`npm start` against PostgreSQL 17 in Docker, demo seed) in headless Chromium 160 driven by Playwright, 2026-12-12; not yet on the live site. `/api/events` held back: "Loading events…" is on screen (`state-loading.png`).
+- [x] **Empty.** The screen says what this list is for and what to do next, instead of showing nothing.
+  - how I checked: locally (`npm start` against PostgreSQL 17 in Docker, demo seed) in headless Chromium 160 driven by Playwright, 2026-12-12; not yet on the live site. A new account that belongs to no club: "There are no upcoming events in your clubs yet. Check back later, or ask an organizer to publish one." (`state-empty.png`).
+- [x] **Error.** A sentence a person can read. Never a raw JSON body, never a stack trace, never just "Error".
+  - how I checked: locally (`npm start` against PostgreSQL 17 in Docker, demo seed) in headless Chromium 160 driven by Playwright, 2026-12-12; not yet on the live site. `/api/events` aborted as offline: "Cannot reach the server. Check your connection and try again." in the red alert line, no JSON (`state-error.png`).
+- [x] **Success.** The user can see that what they did took effect, without reloading the page to find out.
+  - how I checked: locally (`npm start` against PostgreSQL 17 in Docker, demo seed) in headless Chromium 160 driven by Playwright, 2026-12-12; not yet on the live site. "Sign up" on Blitz tournament: the card redraws with "You are registered" and one place fewer, without a reload (`state-success.png`).
 
 ## Keyboard and accessibility
 
-- [ ] **The main flow works with the keyboard alone.** Sign in, do the core action, sign out, without touching the mouse.
-  - how I checked: not checked yet: needs a browser (Tab through sign in → Sign up on an event → Sign out). Code only: every control is a native `<button>`, `<a>` or form field, no `tabindex` and no click handlers on non-interactive elements.
+- [x] **The main flow works with the keyboard alone.** Sign in, do the core action, sign out, without touching the mouse.
+  - how I checked: locally (`npm start` against PostgreSQL 17 in Docker, demo seed) in headless Chromium 160 driven by Playwright, 2026-12-12; not yet on the live site, keyboard only: Tab ×6 to the e-mail field, type; Tab to the password, type, Enter → events; Tab to the first "Sign up", Enter → "You are registered"; Tab to "Sign out", Enter → back on the sign-in form. Every focused element had a solid outline (`keyboard-focus.png`).
 - [x] **The focused element is visible.** A `:focus-visible` outline that is not switched off.
   - how I checked: `public/style.css`: `:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }`, and `grep -n "outline: *none\|outline: *0" public/style.css` finds nothing.
 - [x] **Text contrast is at least 4.5:1.** Name the tool you measured with.
@@ -48,10 +48,10 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 
 ## The model feature
 
-- [ ] **It shows that it is thinking.** A model call is slow and a free service may have been asleep; a frozen button is the worst possible answer.
-  - how I checked: not checked in a browser yet. Code: `public/app.js:288-290` disables the button and shows "Writing a suggestion. This can take a few seconds."
-- [ ] **It shows when it failed,** and the rest of the screen still works.
-  - how I checked: not checked in a browser yet. Code: `public/app.js:297` "The model is not available right now, so this is a plain fallback text…"; the form stays usable.
+- [x] **It shows that it is thinking.** A model call is slow and a free service may have been asleep; a frozen button is the worst possible answer.
+  - how I checked: locally (`npm start` against PostgreSQL 17 in Docker, demo seed) in headless Chromium 160 driven by Playwright, 2026-12-12; not yet on the live site. As Alice, with the suggestion request held back: "Writing a suggestion. This can take a few seconds." and the button disabled (`model-thinking.png`).
+- [x] **It shows when it failed,** and the rest of the screen still works.
+  - how I checked: locally (`npm start` against PostgreSQL 17 in Docker, demo seed) in headless Chromium 160 driven by Playwright, 2026-12-12; not yet on the live site, no `GEMINI_API_KEY`: "The model is not available right now, so this is a plain fallback text built from the form. Edit it as you like.", the description filled from the form, and both "Suggest a description" and "Publish event" enabled again (`model-fallback.png`).
 - [x] **The user can tell the model's suggestion from a fact.** It is labelled as a suggestion, not presented as data the app knows.
   - how I checked: `public/app.js:295-297` sets a status line that says whether the text came from the model or the fallback, and the text goes into the editable Description field, not into the event until the organizer publishes it.
 
@@ -62,5 +62,12 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 
 ## Evidence
 
-<!-- Screenshots of at least the four states of one screen, and of the model feature
-     thinking and failing. A link to them is enough; they do not have to be in the repo. -->
+Screenshots from the local check (headless Chromium, 2026-12-12). The script that took them drove the app only through the page; the live site still has to be looked at once it is deployed.
+
+| | |
+|---|---|
+| Loading ![Loading events](screenshots/state-loading.png) | Empty ![No upcoming events](screenshots/state-empty.png) |
+| Error ![Cannot reach the server](screenshots/state-error.png) | Success ![You are registered](screenshots/state-success.png) |
+| Model thinking ![Writing a suggestion](screenshots/model-thinking.png) | Model fallback ![Fallback text labelled](screenshots/model-fallback.png) |
+| Keyboard focus ![Focus ring on Sign up](screenshots/keyboard-focus.png) | 380 px ![Phone width](screenshots/responsive-380.png) |
+| 768 px ![Tablet width](screenshots/responsive-768.png) | 1280 px ![Desktop width](screenshots/responsive-1280.png) |

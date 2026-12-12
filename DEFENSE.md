@@ -31,7 +31,7 @@ ClubSeats is for a student club: organizers publish events with a limited number
 
 1. The rate limit is in memory: it resets on restart and only works for one instance. On Render it depends on `TRUST_PROXY=true` and on which `X-Forwarded-For` entry Render adds, which I have not verified on the live site yet.
 2. Clubs and organizers exist only through the seed, so a fresh production database needs `SEED_DEMO=true` with a `DEMO_PASSWORD`.
-3. The UI has not been checked in a browser. `docs/UI.md` ticks only what can be shown from the code (labels, contrast, focus, touch targets). Responsive layout, keyboard flow and the four states on screen are still open.
+3. The UI was checked in a headless browser against the local app only: responsive layout, keyboard flow, the four states and the model states, with screenshots in `docs/screenshots/`. It has not been checked on the deployed site, on a real phone, or with a screen reader. Layout shift is 0.042, small but not zero.
 4. Gemini and Google sign-in were tested only with fake clients. The real APIs have not been called with real keys.
 5. Expired sessions are deleted only when someone presents them.
 

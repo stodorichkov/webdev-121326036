@@ -85,9 +85,9 @@ export const clubId = async (db, name) => (await db.one('SELECT id FROM clubs WH
 export const count = async (db, sql, params = []) => (await db.one(sql, params)).n;
 
 /** a running server on a random port, plus a tiny client that keeps the session cookie */
-export async function startApp(options = {}) {
+export async function startApp({ appOptions = {}, ...options } = {}) {
   const services = await makeServices(options);
-  const handler = createApp({ ...services, publicDir: fileURLToPath(new URL('../public/', import.meta.url)) });
+  const handler = createApp({ ...services, ...appOptions, publicDir: fileURLToPath(new URL('../public/', import.meta.url)) });
   const server = createServer(handler);
   await new Promise((r) => server.listen(0, r));
   const base = `http://127.0.0.1:${server.address().port}`;

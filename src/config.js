@@ -5,11 +5,19 @@ const REQUIRED = ['DATABASE_URL', 'SESSION_SECRET'];
 export function readConfig(env = process.env) {
   const missing = REQUIRED.filter((name) => !String(env[name] ?? '').trim());
   if (missing.length) throw new Error(`missing ${missing.join(', ')}: see .env.example`);
-  return {
+  const seedDemo = env.SEED_DEMO === 'true';
+  const config = {
     port: Number(env.PORT || 3000),
     databaseUrl: env.DATABASE_URL,
     sessionSecret: env.SESSION_SECRET,
     publicBaseUrl: env.PUBLIC_BASE_URL || '',
-    seedDemo: env.SEED_DEMO === 'true',
+    seedDemo,
   };
+  if (!seedDemo) return config;
+  // the demo users get a password the deploy chose, never one printed in the docs (REVIEW.md R2)
+  const demoPassword = String(env.DEMO_PASSWORD ?? '');
+  if (demoPassword.length < 8 || demoPassword === 'password123') {
+    throw new Error('SEED_DEMO=true needs DEMO_PASSWORD: at least 8 characters, not the public password123 (see .env.example)');
+  }
+  return { ...config, demoPassword };
 }

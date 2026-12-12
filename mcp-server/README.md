@@ -39,7 +39,7 @@ It prints one line per check. Fix the failures yourself: the agent may explain a
 ## How to start it
 <!-- The exact command, so the lecturer can run your server too. -->
 ```bash
-npm run mcp:token -- bob@example.com password123   # prints MCP_TOKEN=... (a session of that user)
+npm run mcp:token -- bob@example.com "$DEMO_PASSWORD"   # prints MCP_TOKEN=... (a session of that user)
 export MCP_TOKEN=...                                # or a Codespaces secret
 npm run mcp                                         # JSON-RPC over stdio; DATABASE_URL and SESSION_SECRET as for npm start
                                                     # (without them only find_lecture works and the other tools say why)
@@ -53,7 +53,7 @@ same service function as the HTTP route (`src/services/events.js`, `src/services
 
 ## Session transcript
 <!-- Paste one full session: initialize, the reply, tools/list, one good tools/call, one that fails. -->
-As Bob (`MCP_TOKEN` from `npm run mcp:token -- bob@example.com password123`), tool list shortened:
+As Bob (`MCP_TOKEN` from `npm run mcp:token -- bob@example.com "$DEMO_PASSWORD"`), tool list shortened:
 ```
 → {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"demo","version":"1"}}}
 ← {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"clubseats","version":"1.0.0"}}}

@@ -1,5 +1,6 @@
-// Demo data for development. The demo password is public on purpose: it only exists in a demo database.
-// The caller passes the password hash, so the data layer does not import the service layer.
+// Demo data. The caller passes the password hash, so the data layer does not import the service layer.
+// The running app seeds with DEMO_PASSWORD from the environment (src/config.js); this public one is
+// only for the tests' in-process databases.
 
 export const DEMO_PASSWORD = 'password123';
 

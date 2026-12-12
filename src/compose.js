@@ -1,7 +1,7 @@
 // Wiring: data access → services. The HTTP server, the MCP server and the tests all build the app here,
 // so both front doors get exactly the same rules.
 import { connect, migrate } from './data/db.js';
-import { DEMO_PASSWORD, seed } from './data/seed.js';
+import { seed } from './data/seed.js';
 import { createUserRepo } from './data/users.js';
 import { createEventRepo } from './data/events.js';
 import { createRegistrationRepo } from './data/registrations.js';
@@ -33,14 +33,14 @@ export function composeServices(db, { sessionSecret, now, model = null, modelTim
 
 /**
  * The services over DATABASE_URL. Connecting is lazy, so this works while the database is down;
- * prepare() runs the migrations (and the demo seed when SEED_DEMO=true) once it answers.
+ * prepare() runs the migrations (and the demo seed, with the password from the config, when SEED_DEMO=true) once it answers.
  */
 export function openServices(env = process.env) {
   const config = readConfig(env);
   const db = connect(config.databaseUrl);
   const prepare = async () => {
     await migrate(db);
-    if (config.seedDemo) await seed(db, { passwordHash: hashPassword(DEMO_PASSWORD) });
+    if (config.seedDemo) await seed(db, { passwordHash: hashPassword(config.demoPassword) });
   };
   return { config, prepare, ...composeServices(db, { sessionSecret: config.sessionSecret, model: geminiFromEnv(env), google: googleFromEnv(env) }) };
 }

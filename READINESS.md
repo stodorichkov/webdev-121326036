@@ -30,6 +30,7 @@ What is verified locally:
 | `SESSION_SECRET` | HMAC key for the stored session-token hashes | `openssl rand -hex 32`, a new one per environment | **Yes** |
 | `PUBLIC_BASE_URL` | Public address; builds the Google redirect URI, turns on `Secure` cookies when https | The Render URL | No |
 | `SEED_DEMO` | `true` creates the demo clubs, events and users in an empty database | Chosen; see gap 2 | No |
+| `DEMO_PASSWORD` | Password of the demo users; required with `SEED_DEMO=true` (8+ characters, not `password123`) | `openssl rand -base64 12` | **Yes** |
 | `GOOGLE_CLIENT_ID` | Sign in with Google (off without it) | Google Cloud → Credentials | No |
 | `GOOGLE_CLIENT_SECRET` | Sign in with Google | Google Cloud → Credentials | **Yes** |
 | `GEMINI_API_KEY` | Description suggestion (fallback text without it) | aistudio.google.com | **Yes** |
@@ -93,7 +94,7 @@ Expected from the code, to be confirmed: `index.html` → `style.css` and `app.j
 
 ## 7. Known gaps, ranked by risk
 
-1. **Demo accounts with a public password** when `SEED_DEMO=true` (`alice@` / `bob@example.com`, `password123`). Alice is an organizer. Next step: turn `SEED_DEMO` off after the defence demo, or seed the demo with a password taken from an environment variable.
+1. ~~**Demo accounts with a public password**~~ Fixed after the peer review (REVIEW.md R2): `SEED_DEMO=true` now needs `DEMO_PASSWORD`, and the app refuses to start without one.
 2. **No rate limit on sign-in or sign-up.** Passwords can be guessed without a limit. Next step: count failed sign-ins per e-mail and IP in the database and refuse after 10 in 15 minutes (429).
 3. **Clubs can only be created by the seed.** There is no screen for a club or an organizer, so an empty production database is unusable without `SEED_DEMO`. Next step: a club-creation endpoint for a first admin.
 4. **`gemini-2.5-flash` is deprecated** and Google routes it to Gemini 3.5 Flash-Lite from 2026-12-01 (pricing page, read 2026-11-30). Next step: set `MODEL_NAME` explicitly and re-check the price.

@@ -96,3 +96,20 @@ test('R3: the limit lives in the auth service, so it holds for any caller that n
   await assert.rejects(auth.signIn({ email: ALICE, password: 'wrong-pass' }, { client: 'c' }), { kind: 'unauthenticated' });
   await auth.signIn({ email: ALICE, password: DEMO_PASSWORD }, { client: 'a' });
 });
+
+test('R3: behind Render the limit follows CF-Connecting-IP, which Cloudflare sets, not the proxy address that changes per request', async () => {
+  // On Render the last X-Forwarded-For entry is one of several proxies and changes from request to
+  // request, so counting by it never reaches the limit (seen on the live site after the first fix).
+  const app = await startApp({ appOptions: { trustProxy: true } });
+  try {
+    const call = app.client();
+    const via = (i, client = '203.0.113.50') => ({ 'CF-Connecting-IP': client, 'X-Forwarded-For': `${client}, 10.201.${i}.7` });
+    for (let i = 0; i < 10; i++) {
+      assert.equal((await call('POST', '/api/auth/signin', { email: ALICE, password: 'wrong-pass' }, via(i))).status, 401);
+    }
+    assert.equal((await call('POST', '/api/auth/signin', { email: ALICE, password: DEMO_PASSWORD }, via(10))).status, 429);
+    assert.equal((await call('POST', '/api/auth/signin', { email: ALICE, password: DEMO_PASSWORD }, via(11, '198.51.100.60'))).status, 200);
+  } finally {
+    await app.close();
+  }
+});

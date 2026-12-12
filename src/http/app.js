@@ -59,13 +59,15 @@ function match(routes, method, pathname) {
 }
 
 /**
- * The caller's address, for the sign-in and sign-up limits. Behind a proxy (Render) the socket is the
- * proxy, so with trustProxy the last X-Forwarded-For entry, the one the proxy added, is used; without it
- * the header is ignored, because anyone can send one.
+ * The caller's address, for the sign-in and sign-up limits. Behind Render the socket and the last
+ * X-Forwarded-For entry are Render's own proxies, which change from request to request. Cloudflare sits
+ * in front of Render and overwrites CF-Connecting-IP with the real client address, so with trustProxy
+ * that header is used. Without trustProxy both headers are ignored, because anyone can send them.
  */
 function clientAddress(req, trustProxy) {
-  const forwarded = trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1).trim() : '';
-  return forwarded || req.socket.remoteAddress || '';
+  if (!trustProxy) return req.socket.remoteAddress || '';
+  const cloudflare = String(req.headers['cf-connecting-ip'] ?? '').trim();
+  return cloudflare || String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1).trim() || req.socket.remoteAddress || '';
 }
 
 export function createApp({ auth, eventService, registrationService, clubService, suggestionService, health, publicDir, secureCookies = false, trustProxy = false }) {

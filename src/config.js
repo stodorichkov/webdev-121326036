@@ -12,7 +12,7 @@ export function readConfig(env = process.env) {
     sessionSecret: env.SESSION_SECRET,
     publicBaseUrl: env.PUBLIC_BASE_URL || '',
     seedDemo,
-    // behind Render's proxy: take the client address from X-Forwarded-For (sign-in limits, REVIEW.md R3)
+    // behind Render and Cloudflare: take the client address from CF-Connecting-IP (sign-in limits, REVIEW.md R3)
     ...(env.TRUST_PROXY === 'true' && { trustProxy: true }),
   };
   if (!seedDemo) return config;

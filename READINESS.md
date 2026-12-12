@@ -30,7 +30,7 @@ What is verified locally:
 | `SESSION_SECRET` | HMAC key for the stored session-token hashes | `openssl rand -hex 32`, a new one per environment | **Yes** |
 | `PUBLIC_BASE_URL` | Public address; builds the Google redirect URI, turns on `Secure` cookies when https | The Render URL | No |
 | `SEED_DEMO` | `true` creates the demo clubs, events and users in an empty database | Chosen; see gap 2 | No |
-| `TRUST_PROXY` | `true` behind Render's proxy: the sign-in limits count per `X-Forwarded-For` address | Chosen | No |
+| `TRUST_PROXY` | `true` behind Render's proxy: the sign-in limits count per `CF-Connecting-IP` (set by Cloudflare in front of Render) | Chosen | No |
 | `DEMO_PASSWORD` | Password of the demo users; required with `SEED_DEMO=true` (8+ characters, not `password123`) | `openssl rand -base64 12` | **Yes** |
 | `GOOGLE_CLIENT_ID` | Sign in with Google (off without it) | Google Cloud → Credentials | No |
 | `GOOGLE_CLIENT_SECRET` | Sign in with Google | Google Cloud → Credentials | **Yes** |
@@ -96,7 +96,7 @@ Expected from the code, to be confirmed: `index.html` → `style.css` and `app.j
 ## 7. Known gaps, ranked by risk
 
 1. ~~**Demo accounts with a public password**~~ Fixed after the peer review (REVIEW.md R2): `SEED_DEMO=true` now needs `DEMO_PASSWORD`, and the app refuses to start without one.
-2. ~~**No rate limit on sign-in or sign-up.**~~ Fixed after the peer review (REVIEW.md R3): 10 failed sign-ins and 10 sign-ups per client address in 15 minutes, then 429. Remaining gap: the counts live in memory (reset on restart, one instance only), and on Render `TRUST_PROXY=true` must be set, or every visitor shares the proxy's address. Which `X-Forwarded-For` entry Render adds is not verified yet on the live site.
+2. ~~**No rate limit on sign-in or sign-up.**~~ Fixed after the peer review (REVIEW.md R3): 10 failed sign-ins and 10 sign-ups per client address in 15 minutes, then 429. Remaining gap: the counts live in memory (reset on restart, one instance only), and on Render `TRUST_PROXY=true` must be set, or every visitor shares the proxy's address. The first version counted by the last `X-Forwarded-For` entry. On the live site that is one of Render's proxies, which changes per request, so the limit never triggered. It now counts by `CF-Connecting-IP` (REVIEW.md, reply to R3).
 3. **Clubs can only be created by the seed.** There is no screen for a club or an organizer, so an empty production database is unusable without `SEED_DEMO`. Next step: a club-creation endpoint for a first admin.
 4. **`gemini-2.5-flash` is deprecated** and Google routes it to Gemini 3.5 Flash-Lite from 2026-12-01 (pricing page, read 2026-11-30). Next step: set `MODEL_NAME` explicitly and re-check the price.
 5. **UI checked locally, not on the live site.** All 17 items in `docs/UI.md` are ticked with evidence and screenshots from headless Chromium against the local app (REVIEW.md, reply to R4). Next step: repeat the four states and the keyboard flow on the deployed site.

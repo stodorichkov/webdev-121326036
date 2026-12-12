@@ -19,6 +19,7 @@ const handler = createApp({
   ...services,
   publicDir: fileURLToPath(new URL('../public/', import.meta.url)),
   secureCookies: services.config.publicBaseUrl.startsWith('https://'),
+  trustProxy: services.config.trustProxy === true,
 });
 
 createServer(handler).listen(services.config.port, () => console.log(`ClubSeats listening on port ${services.config.port}`));

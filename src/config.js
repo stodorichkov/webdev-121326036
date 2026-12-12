@@ -12,6 +12,8 @@ export function readConfig(env = process.env) {
     sessionSecret: env.SESSION_SECRET,
     publicBaseUrl: env.PUBLIC_BASE_URL || '',
     seedDemo,
+    // behind Render's proxy: take the client address from X-Forwarded-For (sign-in limits, REVIEW.md R3)
+    ...(env.TRUST_PROXY === 'true' && { trustProxy: true }),
   };
   if (!seedDemo) return config;
   // the demo users get a password the deploy chose, never one printed in the docs (REVIEW.md R2)

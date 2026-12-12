@@ -8,7 +8,7 @@ events and sign up, organizers create and edit them. See `SPEC.md` for goals, no
 
 ## Commands
 - Install: `npm install` (one runtime dependency, `pg`; one dev dependency, `@electric-sql/pglite` for the tests; Node 22.9+ for `--env-file-if-exists` and the coverage flags)
-- Run: `npm start` (reads `.env` if present; needs `DATABASE_URL` and `SESSION_SECRET` or exits naming the missing one; listens on `PORT`, default 3000). With `SEED_DEMO=true` an empty database gets the demo users `alice@example.com` (organizer) and `bob@example.com` (member), with the password in `DEMO_PASSWORD` (required then, 8+ characters, not `password123`; the tests' PGlite databases still use `password123`)
+- Run: `npm start` (reads `.env` if present; needs `DATABASE_URL` and `SESSION_SECRET` or exits naming the missing one; listens on `PORT`, default 3000; set `TRUST_PROXY=true` behind Render so the sign-in limits see the client's address). With `SEED_DEMO=true` an empty database gets the demo users `alice@example.com` (organizer) and `bob@example.com` (member), with the password in `DEMO_PASSWORD` (required then, 8+ characters, not `password123`; the tests' PGlite databases still use `password123`)
 - Migrations: run by the app on start (`migrate()` in `src/data/db.js`, files in `src/data/migrations/pg/`); retried every 5 s while the database is down
 - Local PostgreSQL: `docker run -d --rm --name cs-pg -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=clubseats -p 5433:5432 postgres:17-alpine`, then `DATABASE_URL=postgres://postgres:devpass@localhost:5433/clubseats`
 - Docker: `docker build -t myapp .` and `docker run --rm -it -p 3000:3000 --env-file .env myapp`

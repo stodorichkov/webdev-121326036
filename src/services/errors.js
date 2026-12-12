@@ -2,6 +2,6 @@
 export class ServiceError extends Error {
   constructor(kind, message) {
     super(message);
-    this.kind = kind; // 'invalid' | 'unauthenticated' | 'forbidden' | 'not_found' | 'conflict'
+    this.kind = kind; // 'invalid' | 'unauthenticated' | 'forbidden' | 'not_found' | 'conflict' | 'rate_limited'
   }
 }

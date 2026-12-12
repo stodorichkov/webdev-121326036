@@ -6,7 +6,7 @@ import { ServiceError } from '../services/errors.js';
 
 const COOKIE = 'sid';
 const STATE_COOKIE = 'oauth_state';
-const STATUS = { invalid: 400, unauthenticated: 401, forbidden: 403, not_found: 404, conflict: 409 };
+const STATUS = { invalid: 400, unauthenticated: 401, forbidden: 403, not_found: 404, conflict: 409, rate_limited: 429 };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
 function parseCookies(header = '') {
@@ -58,7 +58,17 @@ function match(routes, method, pathname) {
   return null;
 }
 
-export function createApp({ auth, eventService, registrationService, clubService, suggestionService, health, publicDir, secureCookies = false }) {
+/**
+ * The caller's address, for the sign-in and sign-up limits. Behind a proxy (Render) the socket is the
+ * proxy, so with trustProxy the last X-Forwarded-For entry, the one the proxy added, is used; without it
+ * the header is ignored, because anyone can send one.
+ */
+function clientAddress(req, trustProxy) {
+  const forwarded = trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1).trim() : '';
+  return forwarded || req.socket.remoteAddress || '';
+}
+
+export function createApp({ auth, eventService, registrationService, clubService, suggestionService, health, publicDir, secureCookies = false, trustProxy = false }) {
   const routes = {
     // 200 when the database answers, 503 when it does not, so the host and the uptime check can tell
     'GET /health': async () => {
@@ -67,12 +77,12 @@ export function createApp({ auth, eventService, registrationService, clubService
     },
 
     'POST /api/auth/signup': async (req) => {
-      const { user, session } = await auth.signUp(await readJson(req));
+      const { user, session } = await auth.signUp(await readJson(req), { client: clientAddress(req, trustProxy) });
       return [201, { user }, { 'Set-Cookie': sessionCookie(session.token, session.expiresAt, secureCookies) }];
     },
 
     'POST /api/auth/signin': async (req) => {
-      const { user, session } = await auth.signIn(await readJson(req));
+      const { user, session } = await auth.signIn(await readJson(req), { client: clientAddress(req, trustProxy) });
       return [200, { user }, { 'Set-Cookie': sessionCookie(session.token, session.expiresAt, secureCookies) }];
     },
 

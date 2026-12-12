@@ -1,8 +1,11 @@
 // Sign-up, sign-in, sessions. Knows nothing about HTTP or MCP.
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { ServiceError } from './errors.js';
+import { createRateLimiter } from './rate-limit.js';
 
 const SESSION_DAYS = 7;
+// per client address: 10 failed sign-ins and 10 sign-ups in 15 minutes (REVIEW.md R3)
+const ATTEMPTS = { limit: 10, windowMs: 15 * 60 * 1000 };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function hashPassword(password) {
@@ -23,6 +26,8 @@ export function createAuthService({ users, sessionSecret, now = () => new Date()
   if (!sessionSecret) throw new Error('createAuthService needs a sessionSecret');
   // keyed with SESSION_SECRET: a copy of the sessions table alone cannot be used to forge a cookie
   const hashToken = (token) => createHmac('sha256', sessionSecret).update(token).digest('hex');
+  const failedSignIns = createRateLimiter({ ...ATTEMPTS, now });
+  const signUps = createRateLimiter({ ...ATTEMPTS, now });
 
   async function startSession(userId) {
     const token = randomBytes(32).toString('base64url');
@@ -32,7 +37,10 @@ export function createAuthService({ users, sessionSecret, now = () => new Date()
   }
 
   return {
-    async signUp({ email, name, password }) {
+    /** `client` is the caller's address; every attempt counts, so one address cannot mass-create accounts */
+    async signUp({ email, name, password }, { client = '' } = {}) {
+      signUps.check(client);
+      signUps.record(client);
       email = String(email ?? '').trim().toLowerCase();
       name = String(name ?? '').trim();
       password = String(password ?? '');
@@ -44,10 +52,13 @@ export function createAuthService({ users, sessionSecret, now = () => new Date()
       return { user: { id, email, name }, session: await startSession(id) };
     },
 
-    async signIn({ email, password }) {
+    /** `client` is the caller's address; only failed attempts count, and a blocked address is refused even with the right password */
+    async signIn({ email, password }, { client = '' } = {}) {
+      failedSignIns.check(client);
       const user = await users.findByEmail(String(email ?? '').trim().toLowerCase());
       // same message for unknown e-mail and wrong password, so the form does not reveal who has an account
       if (!user || !verifyPassword(String(password ?? ''), user.password_hash)) {
+        failedSignIns.record(client);
         throw new ServiceError('unauthenticated', 'Wrong e-mail or password');
       }
       return { user: { id: user.id, email: user.email, name: user.name }, session: await startSession(user.id) };

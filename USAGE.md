@@ -9,3 +9,5 @@ One row per agent session. In Gemini CLI, type `/stats` before you quit and copy
 | 2026-11-01 | Claude Code (Opus 5.5) |  |  | Not shown in this session; fill in from `/cost` |  |
 | 2026-11-30 | Claude Code (Opus 5.5), slice 2 and the rest of the spec (one session) |  |  | Not shown in this session; fill in from `/cost` |  |
 | 2026-11-30 | Claude Code (Opus 5.5), Exercise 4 (same session) |  |  | Not shown in this session; fill in from `/cost` |  |
+| 2026-12-12 | Claude Code (Opus 5.5), Exercise 5: review A of the peer project and fixes R1-R3 |  |  | Not shown in this session; fill in from `/cost` |  |
+| 2026-12-12 | Gemini CLI, Exercise 5 review B (to run) |  |  |  |  |

@@ -107,3 +107,43 @@ Self-check `node checks/ex3.mjs` after slice 2: **8/18**. Every failing check wa
   - A scratch file `_t.mjs` (PGlite timing test) was left in the repo root after a stopped command. It was never committed and was deleted.
 - Secret search commands: `git log -p | grep -i -c -E 'secret|password|token|api_key'` (324 hits, all harmless); the stricter search over added lines, for 16+ character values after `=`/`:` and known key shapes (`AIza`, `GOCSPX-`, `ghp_`, a Neon URL with a password), found only code references. `git ls-files` shows no `.env`, `.pem` or `.key`.
 - Changed by hand: none yet.
+
+## 2026-12-12 · Exercise 5: replies to the peer review (R1-R3 test-first) and review A of marti456/webdev-121326041 (Claude Code)
+- Goal: The student said "Направи" (do it) on Exercise 5, gave the peer repo, and confirmed that the peer's REVIEW.md about this project was already published.
+- Delegated: Part B (reproduce the peer's R1-R7 on this copy, then test-first fixes for R1-R3) and Part A review A (security review of the peer project at 33a1b2d, run locally in Docker), plus the REVIEW.md draft.
+- **Not done, because they belong to the student or need their accounts:**
+  - review B with Gemini (the CLI in this codespace is not logged in);
+  - the verdicts, which the student must re-check and own;
+  - R4 (UI checklist in a browser);
+  - pushing, and watching CI go red then green;
+  - redeploying and re-checking on the live site;
+  - DEFENSE.md, which `checks/ex5.mjs` passes on the template alone;
+  - sending REVIEW.md to the peer, and deleting the peer clone.
+- Asked the student first, as `AGENTS.md` requires (authentication rules):
+  - R2: demo password from `DEMO_PASSWORD`, refusing to start without one.
+  - R3: limit per client IP, in memory (chosen over per e-mail, to avoid locking out someone else's account).
+- Autonomy level: high; one commit per step; `npm test` before each fix commit.
+- Checkpoints:
+  - every new test failed before its fix for the right reason (`expected 429, actual 200`);
+  - `npm test` 95/95;
+  - `npm run coverage`: services 100%, no threshold failure;
+  - `checks/ex2` 32/32 and `checks/ex3` 18/18;
+  - `checks/ex4` 26/29, the same 3 failures as before (UI.md, liveUrl);
+  - `checks/ex5` 16/16;
+  - a Docker build from a umask-077 checkout answered `/health` 200.
+- Went wrong:
+  - The first R2 fix failed its own test: the agent's comment in `compose.js` named `DEMO_PASSWORD`, which the test forbids. The comment was changed, not the test.
+  - The limiter first had 80% function coverage: an unused default `now`, which was removed.
+  - Test files changed outside new tests:
+    - `test/migrations.test.js`: one existing config call got `DEMO_PASSWORD` added to its input, since the new rule refuses `SEED_DEMO=true` without it. The assertion (`port` 8080) is unchanged.
+    - `test/helpers.js`: `startApp` passes `appOptions` to `createApp`.
+- Review A method: every finding about the peer project was reproduced with curl against `localhost:3000` or a local MCP call. No request went to the peer's published site. The peer image itself failed to start from this checkout (their R7, the same bug as our R1), so it was rebuilt from a copy with normal modes.
+- Not verified:
+  - Which `X-Forwarded-For` entry Render adds. The limiter takes the last one when `TRUST_PROXY=true`, which must be checked on the live site.
+  - R10 about the peer was not reproduced (no Gemini key).
+- Changed by hand: none yet.
+
+### Какво направи агентът без моя поръчка (this session)
+- Added `TRUST_PROXY` (config, `.env.example`, READINESS, AGENTS) so the limit works behind Render.
+- The R1 fix uses `chmod`, not `COPY --chown=node`, so the app user cannot rewrite the code. A second test pins that choice.
+- Updated `mcp-server/README.md`, `AGENTS.md` and `READINESS.md` (gaps 1 and 2 marked fixed) for the new variables.

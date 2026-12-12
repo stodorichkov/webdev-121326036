@@ -147,3 +147,17 @@ Self-check `node checks/ex3.mjs` after slice 2: **8/18**. Every failing check wa
 - Added `TRUST_PROXY` (config, `.env.example`, READINESS, AGENTS) so the limit works behind Render.
 - The R1 fix uses `chmod`, not `COPY --chown=node`, so the app user cannot rewrite the code. A second test pins that choice.
 - Updated `mcp-server/README.md`, `AGENTS.md` and `READINESS.md` (gaps 1 and 2 marked fixed) for the new variables.
+
+## 2026-12-12 · Exercise 5, continued: push, review B, UI checklist, DEFENSE draft (Claude Code)
+- Goal: The student answered "направи ги ти" (do them yourself) to the list of what was left.
+- Pushing: the six R commits were pushed one at a time, waiting for CI after each, so every `test(Rn)` run is red and every `fix(Rn)` run is green.
+- Review B: a fresh Claude Code subagent with prompt 2, read-only, local Docker only, and no access to REVIEW.md. Gemini CLI is not logged in here.
+  - It returned B1-B9. The new ones (B6 sessions table growth, B7 MCP raw database errors, B8 no security headers) were reproduced again by the main session before going into REVIEW.md as R12-R14.
+  - It did not see the Docker file-mode bug (R7), because its copy had normal modes.
+- `docs/UI.md`: 8 of 17 items ticked, only the ones provable from the code or by calculation (contrast with the WCAG formula). The 9 browser-only items stay unticked with what the code shows. No browser exists in this codespace.
+- `DEFENSE.md`: **drafted by the agent** from facts in the repository, at the student's request. The exercise says the student writes it personally, so the student must rewrite it in their own words before the defence. Its last section points at `mcp-server/server.js`, taken from this log.
+- Not done (student's part):
+  - own the verdicts;
+  - report R1/R2 privately to the peer and the instructor;
+  - set `DEMO_PASSWORD` and `TRUST_PROXY=true` on Render, redeploy, and repeat the checks on the live site;
+  - the browser items of `docs/UI.md`.

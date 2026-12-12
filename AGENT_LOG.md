@@ -177,3 +177,17 @@ Self-check `node checks/ex3.mjs` after slice 2: **8/18**. Every failing check wa
   - DEFENSE.md in the student's own words;
   - owning the verdicts;
   - reporting R1/R2 privately to the peer and the instructor (no private channel; a GitHub issue would be public).
+
+## 2026-12-12 · Exercise 5, continued: the live site (Claude Code)
+- Goal: The student created the Render service and gave the address https://webdev-121326036.onrender.com.
+- The agent generated `SESSION_SECRET` and `DEMO_PASSWORD` with `openssl` at the student's request. They are in the chat history only, never in a file. The student typed them into Render.
+- Live checks, single requests with the demo accounts:
+  - `/health` returned ok;
+  - `checks/ex4.mjs` against the site: 34/34;
+  - R2: `password123` is refused, and the new demo password works;
+  - Bob editing an event returned 403;
+  - 404 and broken JSON return readable sentences.
+- **Went wrong: the R3 fix did not hold on the live site.** The 11th sign-in returned 200, because the limiter counted by the last `X-Forwarded-For` entry, and on Render that is one of their proxies, which changes per request. Render does not document a client IP header. Its community threads say Render appends its proxy address; the site is behind Cloudflare (`server: cloudflare`).
+  - Fixed test-first: `c6135c0 test(R3)` (CI red), then `7ad912e fix(R3)` (CI green). The limiter now counts by `CF-Connecting-IP`.
+  - After the deploy: 10 × 401, the 11th sign-in 429, and a forged `CF-Connecting-IP` was refused by Cloudflare with 403.
+- Still the student's: DEFENSE.md in their own words, owning the verdicts, and reporting the peer's R1/R2 privately.

@@ -6,6 +6,9 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY . .
+# COPY keeps the build machine's file modes (a umask 077 checkout gives 700 folders), so make the
+# code readable for everyone and writable for root only: node can run it but not change it
+RUN chmod -R a+rX,go-w /app
 # the app does not need root
 USER node
 EXPOSE 3000

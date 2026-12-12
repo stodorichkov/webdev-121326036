@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { fromPool, migrate, connect, iso } from '../src/data/db.js';
 import { readConfig } from '../src/config.js';
@@ -65,7 +66,25 @@ test('the start-up check names every missing required variable and treats the op
   assert.throws(() => readConfig({ DATABASE_URL: 'postgres://x', SESSION_SECRET: '  ' }), /missing SESSION_SECRET/);
   const config = readConfig({ DATABASE_URL: 'postgres://x', SESSION_SECRET: 's' });
   assert.deepEqual(config, { port: 3000, databaseUrl: 'postgres://x', sessionSecret: 's', publicBaseUrl: '', seedDemo: false });
-  assert.equal(readConfig({ DATABASE_URL: 'd', SESSION_SECRET: 's', PORT: '8080', SEED_DEMO: 'true' }).port, 8080);
+  assert.equal(readConfig({ DATABASE_URL: 'd', SESSION_SECRET: 's', PORT: '8080', SEED_DEMO: 'true', DEMO_PASSWORD: 'a-real-secret' }).port, 8080);
+});
+
+test('R2: SEED_DEMO=true needs its own DEMO_PASSWORD, so a deploy cannot seed accounts with the public one', () => {
+  const env = { DATABASE_URL: 'd', SESSION_SECRET: 's', SEED_DEMO: 'true' };
+  const refused = /^Error: SEED_DEMO=true needs DEMO_PASSWORD/;
+  assert.throws(() => readConfig(env), refused, 'no password at all');
+  assert.throws(() => readConfig({ ...env, DEMO_PASSWORD: '1234567' }), refused, 'shorter than 8 characters');
+  assert.throws(() => readConfig({ ...env, DEMO_PASSWORD: 'password123' }), refused, 'the password printed in the docs');
+  assert.equal(readConfig({ ...env, DEMO_PASSWORD: 'a-real-secret' }).demoPassword, 'a-real-secret');
+});
+
+test('R2: .env.example ships with the demo seed off, and the start-up seeds with the configured password', () => {
+  const example = readFileSync(new URL('../.env.example', import.meta.url), 'utf8');
+  assert.match(example, /^SEED_DEMO=false$/m);
+  assert.match(example, /^DEMO_PASSWORD=$/m, 'listed, with no value');
+  const compose = readFileSync(new URL('../src/compose.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(compose, /DEMO_PASSWORD/, 'the fixed test password is for the tests only');
+  assert.match(compose, /hashPassword\(config\.demoPassword\)/);
 });
 
 test('health says ok when the database answers and down when it does not, without the reason', async () => {

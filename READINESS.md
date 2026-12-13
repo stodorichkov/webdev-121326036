@@ -35,7 +35,7 @@ What is verified locally:
 | `GOOGLE_CLIENT_ID` | Sign in with Google (off without it) | Google Cloud → Credentials | No |
 | `GOOGLE_CLIENT_SECRET` | Sign in with Google | Google Cloud → Credentials | **Yes** |
 | `GEMINI_API_KEY` | Description suggestion (fallback text without it) | aistudio.google.com | **Yes** |
-| `MODEL_NAME` | Gemini model id, default `gemini-2.5-flash` | Chosen | No |
+| `MODEL_NAME` | Gemini model id, default `gemini-3.5-flash-lite` | Chosen | No |
 | `MCP_TOKEN` | Session token the MCP server acts with (MCP server only, not the web app) | `npm run mcp:token -- <e-mail> <password>` | **Yes** |
 
 Required: `DATABASE_URL`, `SESSION_SECRET`. The others are optional and switch their feature off.
@@ -98,7 +98,7 @@ Expected from the code, to be confirmed: `index.html` → `style.css` and `app.j
 1. ~~**Demo accounts with a public password**~~ Fixed after the peer review (REVIEW.md R2): `SEED_DEMO=true` now needs `DEMO_PASSWORD`, and the app refuses to start without one.
 2. ~~**No rate limit on sign-in or sign-up.**~~ Fixed after the peer review (REVIEW.md R3): 10 failed sign-ins and 10 sign-ups per client address in 15 minutes, then 429. Remaining gap: the counts live in memory (reset on restart, one instance only), and on Render `TRUST_PROXY=true` must be set, or every visitor shares the proxy's address. The first version counted by the last `X-Forwarded-For` entry. On the live site that is one of Render's proxies, which changes per request, so the limit never triggered. It now counts by `CF-Connecting-IP` (REVIEW.md, reply to R3).
 3. **Clubs can only be created by the seed.** There is no screen for a club or an organizer, so an empty production database is unusable without `SEED_DEMO`. Next step: a club-creation endpoint for a first admin.
-4. **`gemini-2.5-flash` is deprecated** and Google routes it to Gemini 3.5 Flash-Lite from 2026-12-01 (pricing page, read 2026-11-30). Next step: set `MODEL_NAME` explicitly and re-check the price.
+4. ~~**`gemini-2.5-flash` is deprecated.**~~ Fixed on 2026-12-13: a new AI Studio key got 404 "no longer available to new users", so the default is now `gemini-3.5-flash-lite`, the model Google names in that error. Remaining gap: the cost estimate below still uses the `gemini-2.5-flash` price; re-check it for Flash-Lite.
 5. **UI checked locally, not on the live site.** All 17 items in `docs/UI.md` are ticked with evidence and screenshots from headless Chromium against the local app (REVIEW.md, reply to R4). Next step: repeat the four states and the keyboard flow on the deployed site.
 6. **Single Render instance on the free plan.** It sleeps after inactivity, and the first request takes tens of seconds. Next step: accept for the course; a paid instance otherwise.
 7. **Expired sessions are deleted only when someone uses them.** Unused expired rows stay in `sessions`. Next step: delete rows past `expires_at` on start-up or daily.

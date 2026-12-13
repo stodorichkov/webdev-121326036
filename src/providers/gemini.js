@@ -2,7 +2,7 @@
 // the timeout, the fallback and the checks on the answer are in src/services/suggestions.js.
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 
-export function createGeminiClient({ apiKey, model = 'gemini-2.5-flash', fetch = globalThis.fetch }) {
+export function createGeminiClient({ apiKey, model = 'gemini-3.5-flash-lite', fetch = globalThis.fetch }) {
   return {
     async generate(prompt, { signal } = {}) {
       const res = await fetch(`${ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {

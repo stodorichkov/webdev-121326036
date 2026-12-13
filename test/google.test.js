@@ -100,6 +100,23 @@ test('AC-11 over HTTP: an unverified e-mail comes back to the sign-in page with 
   }
 });
 
+test('AC-11 the sign-in page can ask whether Google sign-in is set up, so it offers the button only then', async () => {
+  const withGoogle = await startApp({ google: fakeGoogle(BOB_GOOGLE) });
+  try {
+    const res = await withGoogle.client()('GET', '/api/auth/options');
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { google: true });
+  } finally {
+    await withGoogle.close();
+  }
+  const plain = await startApp();
+  try {
+    assert.deepEqual((await plain.client()('GET', '/api/auth/options')).body, { google: false });
+  } finally {
+    await plain.close();
+  }
+});
+
 test('AC-11 an unexpected error in the callback is a generic 500', async () => {
   const app = await startApp({ google: fakeGoogle(BOB_GOOGLE) });
   try {

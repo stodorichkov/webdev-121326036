@@ -86,7 +86,7 @@ test('AC-10 the Gemini client sends the prompt, reads the text, and reports a fa
   };
   const client = createGeminiClient({ apiKey: 'test-key', fetch });
   assert.equal(await client.generate('prompt'), 'Hello there');
-  assert.match(seen[0].url, /models\/gemini-2\.5-flash:generateContent$/);
+  assert.match(seen[0].url, /models\/gemini-3\.5-flash-lite:generateContent$/);
   assert.equal(seen[0].init.headers['x-goog-api-key'], 'test-key');
   assert.equal(JSON.parse(seen[0].init.body).contents[0].parts[0].text, 'prompt');
 

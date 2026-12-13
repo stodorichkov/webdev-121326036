@@ -33,7 +33,7 @@ Club events
 - Every endpoint except sign-up, sign-in and the health check requires a signed-in user; authorization is checked in the service layer.
 
 ## The model feature
-- Model: Google Gemini (`gemini-2.5-flash`, text in, text out), called from the server with `GEMINI_API_KEY`.
+- Model: Google Gemini (`gemini-3.5-flash-lite`, text in, text out), called from the server with `GEMINI_API_KEY`.
 - Input: the title, date, place and the organizer's short notes for an event the organizer is creating.
 - Output: a suggested event description of at most 600 characters, shown in the form as a labelled suggestion that the organizer can edit or discard; nothing is saved until the organizer presses Save.
 - When it fails: the call has an 8-second timeout. On timeout, a 429 rate limit, a network error or an empty/over-long answer, the server returns a deterministic fallback description built from the title, date and place, marked "fallback", and the form still works. The model's text is never trusted for facts: date, place and capacity are always taken from the form fields, not from the model.

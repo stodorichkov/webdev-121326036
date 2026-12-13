@@ -262,6 +262,7 @@ function resetForm() {
   $('ev-cancel').hidden = true;
   $('ev-error').hidden = true;
   $('ev-suggest-status').textContent = '';
+  $('ev-suggest-error').hidden = true;
 }
 
 function startEditing(e) {
@@ -288,7 +289,7 @@ $('ev-suggest').addEventListener('click', async () => {
   button.disabled = true;
   button.textContent = 'Asking the model…';
   $('ev-suggest-status').textContent = 'Writing a suggestion. This can take a few seconds.';
-  $('ev-error').hidden = true;
+  $('ev-suggest-error').hidden = true;
   try {
     const { description, source } = await api('/api/events/suggestion', { method: 'POST', body: JSON.stringify(formFields()) });
     $('ev-description').value = description;
@@ -297,9 +298,10 @@ $('ev-suggest').addEventListener('click', async () => {
       : 'The model is not available right now, so this is a plain fallback text built from the form. Edit it as you like.';
   } catch (err) {
     if (err.status === 401) return signedOut();
+    // right under the button, not by "Publish event" where it was out of sight
     $('ev-suggest-status').textContent = '';
-    $('ev-error').textContent = err.message;
-    $('ev-error').hidden = false;
+    $('ev-suggest-error').textContent = err.message;
+    $('ev-suggest-error').hidden = false;
   } finally {
     button.disabled = false;
     button.textContent = 'Suggest a description';

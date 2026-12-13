@@ -365,6 +365,11 @@ $('signout').addEventListener('click', async () => {
   }
 });
 
+// the Google button stays hidden unless the server has Sign in with Google set up
+api('/api/auth/options').then(({ google }) => {
+  $('google-signin').hidden = !google;
+}, () => {});
+
 // a failed Google sign-in comes back as /?auth_error=<message>
 const authError = new URLSearchParams(location.search).get('auth_error');
 if (authError) history.replaceState(null, '', '/');

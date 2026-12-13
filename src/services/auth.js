@@ -76,6 +76,11 @@ export function createAuthService({ users, sessionSecret, now = () => new Date()
       return users.findById(session.userId);
     },
 
+    /** whether Sign in with Google is set up, so the sign-in page offers it only then */
+    googleAvailable() {
+      return google !== null;
+    },
+
     /** where to send the browser to sign in with Google */
     googleSignInUrl(state) {
       if (!google) throw new ServiceError('not_found', 'Sign in with Google is not set up on this server');

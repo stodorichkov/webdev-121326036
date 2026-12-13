@@ -93,6 +93,8 @@ export function createApp({ auth, eventService, registrationService, clubService
       return [204, undefined, { 'Set-Cookie': sessionCookie('', null, secureCookies) }];
     },
 
+    'GET /api/auth/options': async () => [200, { google: auth.googleAvailable() }],
+
     // the state cookie ties the callback to the browser that started the sign-in (CSRF)
     'GET /api/auth/google': async () => {
       const state = randomBytes(16).toString('base64url');
